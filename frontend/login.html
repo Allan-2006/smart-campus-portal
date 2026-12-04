@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login &amp; Registration | Smart Campus Portal</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body class="auth-body">
+  <div class="auth-wrapper">
+    <div class="auth-header">
+      <a href="/" class="back-link">&larr; Back to Home</a>
+      <h1>Smart Campus Portal</h1>
+      <p>Sign in or create a faculty / administrative account</p>
+    </div>
+
+    <div class="auth-tabs">
+      <button type="button" id="tabLoginBtn" class="auth-tab active" onclick="switchAuthTab('login')">Sign In</button>
+      <button type="button" id="tabRegisterBtn" class="auth-tab" onclick="switchAuthTab('register')">Register Account</button>
+    </div>
+
+    <div id="authAlert" class="alert hidden"></div>
+
+    <!-- Login Form -->
+    <form id="loginForm" class="auth-form">
+      <div class="form-group">
+        <label for="loginEmail">Email Address</label>
+        <input type="email" id="loginEmail" placeholder="faculty@kmmcollege.edu.in" required />
+      </div>
+      <div class="form-group">
+        <label for="loginPassword">Password</label>
+        <input type="password" id="loginPassword" placeholder="Enter password" required />
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Sign In to Dashboard</button>
+    </form>
+
+    <!-- Self-Service Registration Form -->
+    <form id="registerForm" class="auth-form hidden">
+      <div class="form-group">
+        <label for="regName">Full Name</label>
+        <input type="text" id="regName" placeholder="e.g., Prof. Anjali Menon" required />
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="regEmail">Email</label>
+          <input type="email" id="regEmail" placeholder="anjali@college.edu" required />
+        </div>
+        <div class="form-group">
+          <label for="regPhone">Phone Number</label>
+          <input type="text" id="regPhone" placeholder="9876543210" required />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="regRole">Role</label>
+          <select id="regRole" onchange="toggleHourField()">
+            <option value="TEACHER">Teacher (Hour-Wise)</option>
+            <option value="HOD">Head of Department (HOD)</option>
+            <option value="PRINCIPAL">Principal</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="regDept">Department Code</label>
+          <input type="text" id="regDept" value="BCA" required />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group" id="hourGroup">
+          <label for="regHour">Assigned Hour (1–5)</label>
+          <select id="regHour">
+            <option value="1">Hour 1</option>
+            <option value="2">Hour 2</option>
+            <option value="3">Hour 3</option>
+            <option value="4">Hour 4</option>
+            <option value="5">Hour 5</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="regPassword">Create Password</label>
+          <input type="password" id="regPassword" placeholder="Min 4 characters" required />
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+    </form>
+  </div>
+
+  <script src="/static/script.js"></script>
+</body>
+</html>
