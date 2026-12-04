@@ -1,13 +1,6 @@
 """
 Smart Campus Portal - FastAPI Application Server
 Course: MG6SECBCA300 - Software Development Lab (Phase 2)
-
-Implements:
-- Role-based registration & JWT authentication (PRINCIPAL, HOD, TEACHER)
-- Student CRUD + Front/Left/Right Face Enrollment with Duplicate Face Blocking
-- Live Hour-Wise Attendance Sessions (Hours 1-5) with Eye-Blink Liveness Check
-- Auto-Absent Marking on Session Close + WhatsApp Alert Link Generation
-- Exam Marks Entry, Statistical Insights, CSV Reports & Principal Feature Controls
 """
 
 from __future__ import annotations
@@ -20,13 +13,14 @@ from pathlib import Path
 from typing import Dict, List, Optional
 from urllib.parse import quote
 
-from fastapi import Depends, FastAPI, HTTPException, Query, status
+import bcrypt
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from jose import JWTError, jwt
-from passlib.context import CryptContext
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -34,9 +28,6 @@ from sqlalchemy.orm import Session
 from backend.cv_engine import FaceRecognitionEngine
 from backend.database import check_db_health, get_db, init_db
 
-# ----------------------------------------------------------------------------
-# App & Security Configuration
-# ----------------------------------------------------------------------------
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
 
@@ -44,7 +35,6 @@ SECRET_KEY = os.getenv("JWT_SECRET_KEY", "smart-campus-portal-mgu-bca-2026-secre
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 480
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 security = HTTPBearer(auto_error=False)
 cv_engine = FaceRecognitionEngine(similarity_threshold=0.78)
 
@@ -63,9 +53,36 @@ app.add_middleware(
 )
 
 
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    """Return human-readable validation error strings so the frontend alert always displays clearly."""
+    errors = exc.errors()
+    if errors:
+        field = errors[0].get("loc", ["field"])[-1]
+        msg = errors[0].get("msg", "Invalid input")
+        return JSONResponse(status_code=422, content={"detail": f"{field}: {msg}"})
+    return JSONResponse(status_code=422, content={"detail": "Invalid request payload."})
+
+
 @app.on_event("startup")
 def on_startup() -> None:
     init_db()
+
+
+# ----------------------------------------------------------------------------
+# Password Hashing Helpers (Direct bcrypt - Python 3.12 Safe)
+# ----------------------------------------------------------------------------
+def hash_password(plain_password: str) -> str:
+    pw_bytes = plain_password.encode("utf-8")[:72]
+    return bcrypt.hashpw(pw_bytes, bcrypt.gensalt()).decode("utf-8")
+
+
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    try:
+        pw_bytes = plain_password.encode("utf-8")[:72]
+        return bcrypt.checkpw(pw_bytes, hashed_password.encode("utf-8"))
+    except Exception:
+        return False
 
 
 # ----------------------------------------------------------------------------
@@ -73,7 +90,7 @@ def on_startup() -> None:
 # ----------------------------------------------------------------------------
 class RegisterUserRequest(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=100)
-    email: str
+    email: str = Field(..., min_length=5)
     phone: str = Field(..., min_length=10, max_length=15)
     password: str = Field(..., min_length=4)
     role: str = Field(..., pattern="^(PRINCIPAL|HOD|TEACHER)$")
@@ -220,12 +237,12 @@ def register_user(req: RegisterUserRequest, db: Session = Depends(get_db)):
 
     existing = db.execute(
         text("SELECT user_id FROM users WHERE email = :e OR phone = :p"),
-        {"e": req.email.lower(), "p": req.phone},
+        {"e": req.email.lower().strip(), "p": req.phone.strip()},
     ).first()
     if existing:
         raise HTTPException(status_code=400, detail="Email or phone already registered.")
 
-    hashed = pwd_context.hash(req.password)
+    hashed = hash_password(req.password)
     db.execute(
         text(
             """
@@ -254,7 +271,7 @@ def login_user(req: LoginRequest, db: Session = Depends(get_db)):
         {"e": req.email.lower().strip()},
     ).mappings().first()
 
-    if not user or not pwd_context.verify(req.password, user["password_hash"]):
+    if not user or not verify_password(req.password, user["password_hash"]):
         raise HTTPException(status_code=401, detail="Invalid email or password.")
 
     token = create_access_token({"sub": str(user["user_id"]), "role": user["role"]})
@@ -375,7 +392,7 @@ def list_courses(
 
 
 # ----------------------------------------------------------------------------
-# Student Record Management & Face ID Enrollment (with Duplicate Face Blocking)
+# Student Record Management & Face ID Enrollment
 # ----------------------------------------------------------------------------
 @app.post("/api/students", status_code=201)
 def create_student(
@@ -481,7 +498,6 @@ def enroll_student_face(
     if err or descriptor is None:
         raise HTTPException(status_code=400, detail=err or "Face extraction failed.")
 
-    # Duplicate-face blocking: ensure this face does not already belong to another student
     existing_rows = db.execute(
         text(
             """
@@ -634,13 +650,11 @@ def scan_live_attendance(
     if not frames:
         raise HTTPException(status_code=400, detail="No valid webcam frames decoded.")
 
-    # 1. Anti-Spoof Liveness Check
     require_blink = get_setting(db, "liveness_blink_required", "1") == "1"
     liveness = cv_engine.verify_liveness_sequence(frames, require_blink=require_blink)
     if not liveness["live"]:
         raise HTTPException(status_code=400, detail=str(liveness["reason"]))
 
-    # 2. Extract 512-D descriptor from the sharpest valid frontal frame
     probe_vec = None
     for frame in reversed(frames):
         bbox = cv_engine.detect_largest_face(frame, allow_profile=False)
@@ -651,7 +665,6 @@ def scan_live_attendance(
     if probe_vec is None:
         raise HTTPException(status_code=400, detail="Could not isolate frontal face.")
 
-    # 3. Match against students in the session's department & semester
     threshold = float(get_setting(db, "cosine_similarity_threshold", "0.78"))
     candidate_rows = db.execute(
         text(
@@ -689,7 +702,6 @@ def scan_live_attendance(
             detail="Face not recognized above similarity threshold. Try better lighting.",
         )
 
-    # 4. Log PRESENT record in SQLite
     db.execute(
         text(
             """
@@ -755,10 +767,6 @@ def close_attendance_session(
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
-    """
-    Close an hour session, automatically mark all unscanned students in that
-    department/semester as ABSENT, and generate WhatsApp alert links for absentees.
-    """
     session = db.execute(
         text(
             """
@@ -774,7 +782,6 @@ def close_attendance_session(
     if not session:
         raise HTTPException(status_code=404, detail="Session not found.")
 
-    # Auto-insert ABSENT for any active student in the class without a record
     db.execute(
         text(
             """
