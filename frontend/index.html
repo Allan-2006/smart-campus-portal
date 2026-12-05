@@ -1,55 +1,1520 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Smart Campus Portal | AI Attendance & Student Management</title>
-  <link rel="stylesheet" href="/static/style.css" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Campus Portal</title>
+    <style>
+        :root {
+            --bg-page: #f4f7fb;
+            --bg-white: #ffffff;
+            --primary: #1d4ed8;
+            --primary-dark: #1e3a8a;
+            --primary-soft: #eff6ff;
+            --border: #e2e8f0;
+            --text-main: #0f172a;
+            --text-sub: #475569;
+            --green: #15803d;
+            --green-bg: #dcfce7;
+            --red: #dc2626;
+            --red-bg: #fee2e2;
+            --amber: #b45309;
+            --amber-bg: #fef3c7;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body { background: var(--bg-page); color: var(--text-main); min-height: 100vh; }
+
+        header {
+            background: var(--bg-white); border-bottom: 1px solid var(--border);
+            padding: 14px 28px; display: flex; flex-wrap: wrap; justify-content: space-between;
+            align-items: center; gap: 12px; box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
+            position: sticky; top: 0; z-index: 50;
+        }
+        .brand { display: flex; align-items: center; gap: 10px; font-size: 1.3rem; font-weight: 800; color: var(--primary-dark); }
+        .brand-icon {
+            width: 34px; height: 34px; background: linear-gradient(135deg, #2563eb, #1e3a8a);
+            color: #ffffff; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+            font-size: 1rem; font-weight: 700;
+        }
+        .tabs { display: flex; flex-wrap: wrap; gap: 5px; background: #f1f5f9; padding: 5px; border-radius: 10px; border: 1px solid var(--border); }
+        .tab {
+            padding: 8px 15px; border: none; background: transparent; color: var(--text-sub);
+            border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; transition: 0.2s;
+            display: flex; align-items: center; gap: 5px;
+        }
+        .tab.active { background: var(--bg-white); color: var(--primary); box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08); }
+
+        .nav-pill {
+            background: var(--red); color: #ffffff; font-size: 0.7rem; font-weight: 800;
+            padding: 2px 6px; border-radius: 99px; animation: pulseBadge 1.5s infinite;
+        }
+        @keyframes pulseBadge { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+
+        .container { max-width: 1200px; margin: 24px auto; padding: 0 18px; }
+        .panel { display: none; }
+        .panel.active { display: block; }
+
+        .auth-wrapper { max-width: 430px; margin: 35px auto; background: var(--bg-white); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.07); }
+        .auth-top { background: linear-gradient(135deg, #1e3a8a, #2563eb); color: #ffffff; padding: 22px 26px; }
+        .auth-top h2 { font-size: 1.25rem; margin-bottom: 4px; }
+        .auth-top p { font-size: 0.85rem; color: #dbeafe; }
+        .auth-body { padding: 24px 26px; }
+
+        .card { background: var(--bg-white); border: 1px solid var(--border); border-radius: 14px; padding: 20px 24px; margin-bottom: 20px; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03); }
+        .card-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding-bottom: 12px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
+        .card-header h2 { font-size: 1.08rem; font-weight: 700; }
+
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+
+        .fg { margin-bottom: 13px; }
+        label { display: block; font-size: 0.83rem; font-weight: 600; margin-bottom: 4px; color: #334155; }
+        input, select, textarea { width: 100%; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 0.93rem; background: #ffffff; font-family: inherit; }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); }
+        input[readonly] { background: var(--primary-soft); color: var(--primary-dark); font-weight: 700; border-color: #bfdbfe; }
+
+        .btn { background: var(--primary); color: #ffffff; border: none; padding: 10px 15px; border-radius: 8px; font-weight: 600; font-size: 0.88rem; cursor: pointer; }
+        .btn:hover { background: var(--primary-dark); }
+        .btn-green { background: var(--green); }
+        .btn-red { background: var(--red); }
+        .btn-amber { background: #d97706; }
+        .btn-purple { background: #6d28d9; }
+        .btn-whatsapp { background: #16a34a; color: #ffffff; }
+        .btn-outline { background: #ffffff; color: var(--primary); border: 1.5px solid #bfdbfe; }
+
+        .stat-card { background: #ffffff; border: 1px solid var(--border); border-top: 4px solid var(--primary); padding: 16px; border-radius: 12px; }
+        .stat-card h3 { font-size: 1.65rem; font-weight: 800; color: var(--primary-dark); }
+        .stat-card span { font-size: 0.84rem; font-weight: 600; color: var(--text-sub); }
+
+        .table-wrap { width: 100%; overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; margin-top: 8px; min-width: 520px; }
+        th, td { padding: 11px 13px; border-bottom: 1px solid var(--border); text-align: left; font-size: 0.9rem; }
+        th { background: #f8fafc; font-weight: 700; color: #334155; font-size: 0.8rem; text-transform: uppercase; }
+
+        .badge { padding: 4px 10px; border-radius: 99px; font-size: 0.76rem; font-weight: 700; display: inline-block; }
+        .bg-green { background: var(--green-bg); color: var(--green); }
+        .bg-red { background: var(--red-bg); color: var(--red); }
+        .bg-amber { background: var(--amber-bg); color: var(--amber); }
+        .bg-blue { background: var(--primary-soft); color: var(--primary); }
+
+        .cam-box { background: #0f172a; height: 225px; border-radius: 12px; overflow: hidden; position: relative; margin-bottom: 12px; display: flex; align-items: center; justify-content: center; }
+        video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+        .oval { position: absolute; width: 145px; height: 170px; border: 2.5px dashed #4ade80; border-radius: 50%; pointer-events: none; }
+        .scan-hud {
+            position: absolute; bottom: 10px; left: 10px; right: 10px;
+            background: rgba(15, 23, 42, 0.88); color: #ffffff;
+            padding: 8px 12px; border-radius: 8px; font-size: 0.85rem; font-weight: 700;
+            text-align: center; border: 1px solid rgba(74, 222, 128, 0.5);
+        }
+
+        .profile-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; background: linear-gradient(to right, #eff6ff, #ffffff); border: 1px solid #bfdbfe; padding: 18px 22px; border-radius: 12px; margin-bottom: 18px; }
+        .avatar { width: 92px; height: 92px; border-radius: 50%; object-fit: cover; border: 3px solid #2563eb; box-shadow: 0 4px 12px rgba(0,0,0,0.15); background: #e2e8f0; }
+        .mini-avatar { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 2px solid #cbd5e1; vertical-align: middle; margin-right: 8px; }
+
+        .notif { border: 1px solid var(--border); border-left: 5px solid var(--primary); padding: 13px 16px; border-radius: 8px; margin-bottom: 10px; background: #ffffff; }
+        .notif.unread { box-shadow: 0 4px 12px rgba(29, 78, 216, 0.12); border-color: #93c5fd; }
+        .notif.present { border-left-color: var(--green); background: #f0fdf4; }
+        .notif.late, .notif.adjustment { border-left-color: var(--amber); background: #fffbeb; }
+        .notif.absent { border-left-color: var(--red); background: #fef2f2; }
+        .notif.message { border-left-color: #7c3aed; background: #f5f3ff; }
+        .notif small { color: var(--text-sub); display: block; margin-top: 4px; }
+        .new-tag { background: var(--red); color: #fff; font-size: 0.68rem; font-weight: 800; padding: 2px 7px; border-radius: 4px; margin-left: 6px; }
+
+        .period-alert-banner {
+            background: linear-gradient(to right, #eff6ff, #dbeafe);
+            border: 1.5px solid #93c5fd; border-left: 6px solid var(--primary);
+            padding: 14px 18px; border-radius: 10px; margin-bottom: 18px;
+            display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+        }
+
+        .star-box { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+        .star-btn { background: #f8fafc; border: 1.5px solid #cbd5e1; padding: 5px 11px; border-radius: 8px; cursor: pointer; font-weight: 700; font-size: 0.9rem; color: #d97706; }
+
+        .timetable-img { max-width: 100%; max-height: 360px; border-radius: 10px; border: 1px solid var(--border); margin-top: 10px; }
+
+        .ai-chat-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 16px; height: 320px; overflow-y: auto; margin-bottom: 12px; display: flex; flex-direction: column; gap: 12px; }
+        .chat-msg { padding: 12px 15px; border-radius: 10px; max-width: 88%; font-size: 0.92rem; line-height: 1.55; }
+        .chat-user { background: var(--primary); color: #ffffff; align-self: flex-end; }
+        .chat-ai { background: #ffffff; border: 1px solid var(--border); color: var(--text-main); align-self: flex-start; box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
+        .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+        .chip { background: var(--primary-soft); color: var(--primary-dark); border: 1px solid #bfdbfe; padding: 5px 11px; border-radius: 99px; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+
+        .toast-popup {
+            position: fixed; bottom: 20px; right: 20px;
+            background: #0f172a; color: #ffffff; padding: 14px 18px;
+            border-radius: 12px; border-left: 5px solid #22c55e;
+            box-shadow: 0 12px 30px rgba(0,0,0,0.25); max-width: 360px; z-index: 999; display: none;
+        }
+
+        @media (max-width: 860px) {
+            header { padding: 12px 16px; justify-content: center; text-align: center; }
+            .tabs { width: 100%; justify-content: center; }
+            .tab { padding: 7px 11px; font-size: 0.82rem; }
+            .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+            .card { padding: 16px; }
+            .toast-popup { left: 16px; right: 16px; max-width: none; }
+        }
+
+        @media print {
+            header, .no-print, .toast-popup { display: none !important; }
+            body { background: #ffffff; }
+            .card { box-shadow: none; border: 1px solid #000; }
+        }
+    </style>
 </head>
-<body class="landing-body">
-  <header class="topbar">
+<body>
+
+<header>
     <div class="brand">
-      <span class="brand-badge">SCP</span>
-      <div>
-        <h1>Smart Campus Portal</h1>
-        <p>Department of Computer Applications • KMM College</p>
-      </div>
+        <div class="brand-icon">SC</div>
+        <span>Smart Campus Portal</span>
     </div>
-    <nav class="topbar-actions">
-      <a href="/static/login.html" class="btn btn-outline">Faculty / Admin Login</a>
-      <a href="/static/login.html#register" class="btn btn-primary">Register Faculty</a>
-    </nav>
-  </header>
+    <div class="tabs">
+        <button class="tab active" onclick="openTab('principal', this)">Principal</button>
+        <button class="tab" onclick="openTab('hod', this)">HOD</button>
+        <button class="tab" onclick="openTab('teacher', this)">
+            Teachers <span id="top-teacher-badge" class="nav-pill" style="display:none;">1</span>
+        </button>
+        <button class="tab" onclick="openTab('parent', this)">
+            Parents <span id="top-parent-badge" class="nav-pill" style="display:none;">0</span>
+        </button>
+        <button class="tab" onclick="openTab('student', this)">Students & AI</button>
+    </div>
+</header>
 
-  <main class="hero-container">
-    <section class="hero-card">
-      <span class="pill">MGU BCA (Honours) • MG6SECBCA300</span>
-      <h2>AI-Powered Face Recognition Attendance &amp; Student Management System</h2>
-      <p class="hero-sub">
-        Real-time biometric classroom attendance powered by Viola-Jones Haar Cascades,
-        512-D Intensity + Sobel Descriptors, Eye-Blink Liveness Anti-Spoofing, and automated
-        WhatsApp parent notifications.
-      </p>
-      <div class="hero-cta">
-        <a href="/static/login.html" class="btn btn-primary btn-lg">Launch Portal</a>
-        <a href="/docs" target="_blank" class="btn btn-outline btn-lg">API Swagger Docs</a>
-      </div>
+<div id="toast-box" class="toast-popup">
+    <div style="font-size:0.75rem; color:#4ade80; font-weight:700; text-transform:uppercase;">Live Campus Alert</div>
+    <div id="toast-title" style="font-weight:700; font-size:0.95rem; margin:3px 0;"></div>
+    <div id="toast-msg" style="font-size:0.84rem; color:#cbd5e1;"></div>
+</div>
 
-      <div class="feature-grid">
-        <div class="feature-box">
-          <h3>Anti-Spoof Liveness</h3>
-          <p>Multi-frame eye-blink transitions and micro-motion checks block printed photos and phone screens.</p>
+<div class="container">
+
+    <!-- ================= 1. PRINCIPAL ================= -->
+    <div id="p-principal" class="panel active">
+        <div id="login-principal" class="auth-wrapper">
+            <div class="auth-top">
+                <h2>Principal Sign-In</h2>
+                <p>Institutional overview, faculty credentials, ratings & controls</p>
+            </div>
+            <div class="auth-body">
+                <div class="fg"><label>Username</label><input type="text" id="in-p-user" value="principal_admin"></div>
+                <div class="fg"><label>Password</label><input type="password" value="admin123"></div>
+                <button class="btn" style="width:100%" onclick="doLogin('principal')">Sign In to Dashboard</button>
+            </div>
         </div>
-        <div class="feature-box">
-          <h3>Hour-Wise Tracking (1–5)</h3>
-          <p>Subject teachers open class sessions, scan faces live, override Late/OD, and auto-mark absentees on close.</p>
+
+        <div id="view-principal" style="display:none;">
+            <div class="card">
+                <div class="card-header">
+                    <h2>Principal Real-Time Control Center</h2>
+                    <div class="no-print" style="display:flex; gap:8px;">
+                        <button class="btn btn-outline" onclick="window.print()">Print Report</button>
+                        <button class="btn btn-red" onclick="doLogout('principal')">Sign Out</button>
+                    </div>
+                </div>
+                <div class="grid-3" style="margin-bottom:22px;">
+                    <div class="stat-card"><h3 id="rt-p-students">0</h3><span>Enrolled Face-Verified Students</span></div>
+                    <div class="stat-card"><h3 id="rt-p-att">100%</h3><span>Real-Time Attendance Rate</span></div>
+                    <div class="stat-card"><h3 id="rt-p-pass">100%</h3><span>Overall Pass Probability</span></div>
+                </div>
+
+                <div class="card no-print" style="background:#f8fafc;">
+                    <div class="card-header"><h2>Create Teacher Login Credentials</h2></div>
+                    <div class="grid-4">
+                        <div class="fg"><label>Teacher Full Name</label><input type="text" id="new-t-name" placeholder="e.g. Dr. Meera Nair"></div>
+                        <div class="fg"><label>Department</label><input type="text" id="new-t-dept" list="dept-options" value="BCA"></div>
+                        <div class="fg"><label>Assign Username</label><input type="text" id="new-t-user" placeholder="e.g. meera_bca"></div>
+                        <div class="fg"><label>Assign Password</label><input type="text" id="new-t-pass" placeholder="e.g. pass123"></div>
+                    </div>
+                    <button class="btn btn-green" onclick="createTeacherAccount()">+ Create Teacher Login</button>
+                    <div class="table-wrap">
+                        <table style="margin-top:14px;">
+                            <thead><tr><th>Teacher Name</th><th>Department</th><th>Username</th><th>Password</th></tr></thead>
+                            <tbody id="rt-teacher-accounts"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header"><h2>Faculty Leave Requests</h2></div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>Faculty</th><th>Dept</th><th>Leave Date & Reason</th><th>Status</th><th class="no-print">Action</th></tr></thead>
+                            <tbody id="rt-principal-leaves"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <h3 style="font-size:1rem; margin-bottom:8px;">Enrolled Students (Face Biometric Status & Parent Mobile)</h3>
+                <div class="table-wrap" style="margin-bottom:22px;">
+                    <table>
+                        <thead><tr><th>Student</th><th>Student ID / Pass</th><th>Parent Mobile</th><th>Face Biometric</th><th>Attendance</th></tr></thead>
+                        <tbody id="rt-p-student-rows"></tbody>
+                    </table>
+                </div>
+
+                <div class="no-print">
+                    <h3 style="font-size:1rem; margin-bottom:8px;">System Feature Lock Controls</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>Module Name</th><th>Current Status</th><th>Action</th></tr></thead>
+                            <tbody>
+                                <tr><td>Marks & CCA Entry</td><td><span id="st-marks" class="badge bg-green">UNLOCKED</span></td><td><button class="btn btn-outline" onclick="flipLock('marks')">Lock / Unlock</button></td></tr>
+                                <tr><td>Face Recognition Attendance</td><td><span id="st-face" class="badge bg-green">UNLOCKED</span></td><td><button class="btn btn-outline" onclick="flipLock('face')">Lock / Unlock</button></td></tr>
+                                <tr><td>Parent Instant Notifications</td><td><span id="st-notif" class="badge bg-green">UNLOCKED</span></td><td><button class="btn btn-outline" onclick="flipLock('notif')">Lock / Unlock</button></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
         </div>
-        <div class="feature-box">
-          <h3>Role-Based Governance</h3>
-          <p>Dedicated dashboards for Principal, HOD, and Teachers with &lt;75% eligibility alerts and CSV exports.</p>
+    </div>
+
+    <!-- ================= 2. HOD ================= -->
+    <div id="p-hod" class="panel">
+        <div id="login-hod" class="auth-wrapper">
+            <div class="auth-top">
+                <h2>HOD Sign-In</h2>
+                <p>Enroll students with face capture, upload timetable & manage department</p>
+            </div>
+            <div class="auth-body">
+                <div class="fg"><label>Department</label><input type="text" id="in-hod-dept" list="dept-options" value="BCA"></div>
+                <div class="fg"><label>HOD Username</label><input type="text" value="hod_admin"></div>
+                <div class="fg"><label>Password</label><input type="password" value="hod123"></div>
+                <button class="btn" style="width:100%" onclick="doLogin('hod')">Sign In to Dashboard</button>
+            </div>
         </div>
-      </div>
-    </section>
-  </main>
+
+        <div id="view-hod" style="display:none;">
+            <div class="card">
+                <div class="card-header">
+                    <h2>HOD Dashboard &mdash; <span id="lbl-hod-dept" style="color:var(--primary);"></span></h2>
+                    <div class="no-print" style="display:flex; gap:8px;">
+                        <button class="btn btn-outline" onclick="window.print()">Print Report</button>
+                        <button class="btn btn-red" onclick="doLogout('hod')">Sign Out</button>
+                    </div>
+                </div>
+                <div class="grid-3" style="margin-bottom:20px;">
+                    <div class="stat-card"><h3 id="rt-hod-students">0</h3><span>Enrolled Students</span></div>
+                    <div class="stat-card"><h3 id="rt-hod-avg">0 / 100</h3><span>Real-Time Average Marks</span></div>
+                    <div class="stat-card"><h3 id="rt-hod-pass">100%</h3><span>Department Pass Probability</span></div>
+                </div>
+
+                <div class="card no-print" style="background:#f8fafc;">
+                    <div class="card-header"><h2>Upload Department Timetable (Shared with Parents & Students)</h2></div>
+                    <div class="grid-2">
+                        <div class="fg"><label>Department</label><input type="text" id="tt-dept" list="dept-options" value="BCA"></div>
+                        <div class="fg"><label>Upload Timetable Image (Optional)</label><input type="file" accept="image/*" onchange="uploadTimetableImage(event)"></div>
+                    </div>
+                    <div class="fg">
+                        <label>Hourly Period Schedule Details</label>
+                        <textarea id="tt-text" rows="2">Hr 1 (09:30-10:30): Artificial Intelligence | Hr 2 (10:30-11:30): RDBMS | Hr 3 (11:45-12:45): Computer Networks | Hr 4 (01:30-02:30): Network Security | Hr 5 (02:30-03:30): Digital Forensics</textarea>
+                    </div>
+                    <button class="btn" onclick="saveDepartmentTimetable()">Publish Timetable</button>
+                </div>
+
+                <div class="card">
+                    <div class="card-header"><h2>Teacher Leave Requests</h2></div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>Faculty</th><th>Dept</th><th>Leave Date & Reason</th><th>Status</th><th class="no-print">Approve</th></tr></thead>
+                            <tbody id="rt-hod-leaves"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <h3 style="font-size:1rem; margin-bottom:8px;">Faculty Subject Performance</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Faculty</th><th>Subject</th><th>Students</th><th>Marks (Exam + CCA)</th><th>Pass Probability</th></tr></thead>
+                        <tbody id="rt-hod-rows"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 3. TEACHERS ================= -->
+    <div id="p-teacher" class="panel">
+        <div id="login-teacher" class="auth-wrapper">
+            <div class="auth-top">
+                <h2>Teacher Sign-In</h2>
+                <p>Sign in with Principal-assigned credentials</p>
+            </div>
+            <div class="auth-body">
+                <div class="fg"><label>Teacher Username</label><input type="text" id="in-t-user" value="soya_bca"></div>
+                <div class="fg"><label>Password</label><input type="password" id="in-t-pass" value="teacher123"></div>
+                <button class="btn" style="width:100%" onclick="loginTeacher()">Sign In to Dashboard</button>
+            </div>
+        </div>
+
+        <div id="view-teacher" style="display:none;">
+            <div class="period-alert-banner">
+                <div>
+                    <div style="font-size:0.78rem; font-weight:800; color:var(--primary); text-transform:uppercase;">🔔 Today's Period Notification</div>
+                    <div style="font-size:1.05rem; font-weight:700;" id="teacher-period-notif-text">Loading current period schedule...</div>
+                </div>
+                <div class="no-print" style="display:flex; gap:8px;">
+                    <button class="btn btn-outline" onclick="window.print()">Print Sheet</button>
+                    <button class="btn btn-red" onclick="doLogout('teacher')">Sign Out</button>
+                </div>
+            </div>
+
+            <!-- STEP A & STEP B SIDE BY SIDE: LEFT = ENROLL STUDENT WITH FACE, RIGHT = LIVE FACE RECOGNITION ATTENDANCE -->
+            <div class="grid-2 no-print">
+                <!-- 1. NEW STUDENT FACE ENROLLMENT (Saves Face + Name + Parent Mobile) -->
+                <div class="card" style="border-top: 4px solid var(--primary);">
+                    <div class="card-header"><h2>1. Enroll New Student & Capture Face</h2></div>
+                    <p style="font-size:0.84rem; color:var(--text-sub); margin-bottom:10px;">
+                        Capture or upload the student's face during enrollment so the camera automatically recognizes them later.
+                    </p>
+                    <div class="cam-box">
+                        <video id="enroll-cam" autoplay playsinline></video>
+                        <div class="oval"></div>
+                        <div class="scan-hud" id="enroll-hud">Step 1: Open Camera or Upload Photo for Enrollment</div>
+                    </div>
+                    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                        <button class="btn btn-outline" onclick="openEnrollCam()">Open Camera</button>
+                        <button class="btn" onclick="captureEnrollFace()">Capture Face Sample</button>
+                        <label class="btn btn-outline" style="margin:0; cursor:pointer;">
+                            Upload Photo <input type="file" accept="image/*" style="display:none;" onchange="uploadEnrollFace(event)">
+                        </label>
+                    </div>
+                    <div id="enroll-preview-row" style="display:none; align-items:center; gap:10px; background:#f0fdf4; border:1px solid #bbf7d0; padding:8px 12px; border-radius:8px; margin-bottom:10px;">
+                        <img id="enroll-thumb" style="width:46px; height:46px; border-radius:50%; object-fit:cover; border:2px solid #16a34a;">
+                        <span style="font-size:0.83rem; font-weight:700; color:#15803d;">Face Vector Ready for Enrollment!</span>
+                    </div>
+                    <div class="grid-2">
+                        <div class="fg"><label>Roll Number (Student ID)</label><input type="text" id="en-roll" placeholder="e.g. 202409"></div>
+                        <div class="fg"><label>Student Full Name</label><input type="text" id="en-name" placeholder="e.g. Akhil"></div>
+                    </div>
+                    <div class="grid-3">
+                        <div class="fg"><label>Department</label><input type="text" id="en-dept" list="dept-options" value="BCA"></div>
+                        <div class="fg"><label>Parent Mobile</label><input type="text" id="en-ph" placeholder="e.g. 9847001122"></div>
+                        <div class="fg"><label>Student Password</label><input type="text" id="en-pass" value="student123"></div>
+                    </div>
+                    <button class="btn btn-green" style="width:100%;" onclick="saveEnrolledStudentWithFace()">+ Save Student & Register Face Biometric</button>
+                </div>
+
+                <!-- 2. AUTOMATIC FACE RECOGNITION ATTENDANCE (Identifies Who is in Camera Automatically!) -->
+                <div class="card" style="border-top: 4px solid var(--green);">
+                    <div class="card-header"><h2>2. Live Face Recognition Attendance</h2></div>
+                    <p style="font-size:0.84rem; color:var(--text-sub); margin-bottom:10px;">
+                        Show the student's face to the camera. The system will automatically detect their name, mark attendance, and alert their parent.
+                    </p>
+                    <div class="cam-box">
+                        <video id="att-cam" autoplay playsinline></video>
+                        <div class="oval"></div>
+                        <div class="scan-hud" id="att-hud">Camera Ready — Click "Start Live Face Recognition"</div>
+                    </div>
+                    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+                        <button class="btn btn-green" style="flex:1;" onclick="startLiveRecognition()">Start Live Face Recognition</button>
+                        <button class="btn btn-outline" onclick="scanSingleFrameNow()">Recognize Now</button>
+                        <label class="btn btn-outline" style="margin:0; cursor:pointer;">
+                            Test Photo Match <input type="file" accept="image/*" style="display:none;" onchange="recognizeUploadedPhoto(event)">
+                        </label>
+                    </div>
+
+                    <!-- Recognized Student Result Card -->
+                    <div id="recognized-result-box" style="display:none; align-items:center; gap:14px; background:#dcfce7; border:1.5px solid #22c55e; padding:12px 14px; border-radius:10px; margin-bottom:12px;">
+                        <img id="rec-stu-img" style="width:54px; height:54px; border-radius:50%; object-fit:cover; border:2px solid #15803d;">
+                        <div style="flex:1;">
+                            <div style="font-size:0.76rem; font-weight:800; color:#15803d; text-transform:uppercase;">✓ Identity Matched Automatically</div>
+                            <div style="font-size:1.05rem; font-weight:800; color:#0f172a;" id="rec-stu-title"></div>
+                            <div style="font-size:0.82rem; color:#334155;" id="rec-stu-sub"></div>
+                        </div>
+                    </div>
+
+                    <div class="grid-2">
+                        <div class="fg"><label>Auto 1-Hour Slot</label><input type="text" id="auto-hr" readonly></div>
+                        <div class="fg"><label>Hourly Subject</label><input type="text" id="auto-sub" list="subject-options"></div>
+                    </div>
+                    <div style="display:flex; gap:8px;">
+                        <button class="btn btn-whatsapp" style="flex:1;" onclick="sendWhatsAppAlert()">Send WhatsApp to Matched Parent</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Marks Entry & Instant Adjustment -->
+            <div class="grid-2 no-print">
+                <div class="card">
+                    <div class="card-header"><h2>Subject Marks & CCA Entry</h2></div>
+                    <div class="grid-2">
+                        <div class="fg"><label>Select Enrolled Student</label><select id="mk-stu-select" onchange="syncSelectedStudent('mk')"></select></div>
+                        <div class="fg"><label>Parent Mobile</label><input type="text" id="mk-ph" readonly></div>
+                    </div>
+                    <div class="fg"><label>Subject</label><input type="text" id="mk-sub" list="subject-options" value="Artificial Intelligence"></div>
+                    <div class="grid-2">
+                        <div class="fg"><label>Exam Mark (80)</label><input type="number" id="mk-ex" value="68" max="80"></div>
+                        <div class="fg"><label>CCA Mark (20)</label><input type="number" id="mk-cca" value="18" max="20"></div>
+                    </div>
+                    <button class="btn btn-green" style="width:100%;" onclick="saveMarks()">Save Marks & Notify Parent</button>
+                </div>
+
+                <div class="card" style="background:#fffbeb; border-color:#fde68a;">
+                    <div class="card-header"><h2>Instant Period Adjustment / Substitution</h2></div>
+                    <div class="grid-2">
+                        <div class="fg"><label>Period / Hour</label><input type="text" id="adj-hr" value="Hour 3 (11:45 AM)"></div>
+                        <div class="fg"><label>Department</label><input type="text" id="adj-dept" list="dept-options" value="BCA"></div>
+                    </div>
+                    <div class="grid-2">
+                        <div class="fg"><label>Adjusted Subject</label><input type="text" id="adj-sub" list="subject-options" placeholder="New Subject"></div>
+                        <div class="fg"><label>Substitute Faculty</label><input type="text" id="adj-teacher" placeholder="e.g. Rahul K."></div>
+                    </div>
+                    <button class="btn btn-amber" style="width:100%;" onclick="publishAdjustment()">Update Adjustment Timetable & Notify</button>
+                </div>
+            </div>
+
+            <div class="grid-2 no-print">
+                <div class="card">
+                    <div class="card-header"><h2>Apply Teacher Leave</h2></div>
+                    <div class="grid-2">
+                        <div class="fg"><label>Leave Date</label><input type="date" id="t-leave-date"></div>
+                        <div class="fg"><label>Leave Type</label><select id="t-leave-type"><option>Casual Leave</option><option>Medical Leave</option><option>Duty Leave</option></select></div>
+                    </div>
+                    <div class="fg"><label>Reason & Substitute Arrangement</label><input type="text" id="t-leave-reason" placeholder="e.g. Fever - Hour 2 assigned to Rahul K."></div>
+                    <button class="btn" onclick="submitTeacherLeave()">Submit Leave to HOD & Principal</button>
+                </div>
+
+                <div class="card">
+                    <div class="card-header"><h2>Send Direct Note / Message to Parent</h2></div>
+                    <div class="grid-2">
+                        <div class="fg"><label>Select Student</label><select id="msg-stu-select" onchange="syncSelectedStudent('msg')"></select></div>
+                        <div class="fg"><label>Parent Mobile</label><input type="text" id="msg-ph" readonly></div>
+                    </div>
+                    <div class="fg"><label>Message from Faculty to Parent</label><textarea id="msg-text" rows="2" placeholder="Type message for parent..."></textarea></div>
+                    <button class="btn btn-purple" style="width:100%;" onclick="sendTeacherNote()">Send Message to Parent</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header"><h2>Enrolled Students & Registered Face Database</h2></div>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Face & Student Name</th><th>Roll / Password</th><th>Dept</th><th>Parent Mobile</th><th>Attendance</th><th>Marks</th></tr></thead>
+                        <tbody id="rt-teacher-rows"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 4. PARENTS ================= -->
+    <div id="p-parent" class="panel">
+        <div id="login-parent" class="auth-wrapper">
+            <div class="auth-top">
+                <h2>Parent Sign-In</h2>
+                <p>Enter the registered Parent Mobile Number to view alerts & profile</p>
+            </div>
+            <div class="auth-body">
+                <div id="parent-login-alert-banner" style="display:none; background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; padding:10px 12px; border-radius:8px; font-size:0.85rem; font-weight:700; margin-bottom:14px;"></div>
+                <div class="fg"><label>Registered Mobile Number</label><input type="text" id="in-pa-ph" placeholder="Enter enrolled parent mobile" oninput="updateBadges()"></div>
+                <div class="fg"><label>Parent Name</label><input type="text" placeholder="Optional"></div>
+                <button class="btn" style="width:100%" onclick="doLogin('parent')">Sign In to Parent Portal</button>
+            </div>
+        </div>
+
+        <div id="view-parent" style="display:none;">
+            <div class="card">
+                <div class="card-header">
+                    <h2>Parent Portal (<span id="pa-notif-badge" style="color:var(--primary);">0</span>)</h2>
+                    <div class="no-print" style="display:flex; flex-wrap:wrap; gap:8px;">
+                        <button class="btn btn-outline" onclick="markAllRead()">Mark All Read</button>
+                        <button class="btn btn-outline" onclick="window.print()">Print Progress Card</button>
+                        <button class="btn btn-red" onclick="doLogout('parent')">Sign Out</button>
+                    </div>
+                </div>
+
+                <div class="profile-banner">
+                    <img id="pa-stu-img" class="avatar" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 24 24' fill='%2394a3b8'><path d='M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'/></svg>">
+                    <div style="flex:1;">
+                        <div style="font-size:1.18rem; font-weight:800;" id="pa-stu-name">Student Profile</div>
+                        <div style="font-size:0.9rem; color:#475569;">Registered Mobile: <strong id="lbl-pa-ph"></strong></div>
+                        <div id="pa-att-warning" style="margin-top:6px;"></div>
+                        <div class="no-print" style="margin-top:10px; padding-top:8px; border-top:1px dashed #bfdbfe;">
+                            <span style="font-size:0.82rem; font-weight:700; color:#1e3a8a;">Rate Student Progress & Verify Report (2nd Level):</span>
+                            <div class="star-box">
+                                <button class="star-btn" onclick="submitParentRating(1)">★ 1</button>
+                                <button class="star-btn" onclick="submitParentRating(2)">★ 2</button>
+                                <button class="star-btn" onclick="submitParentRating(3)">★ 3</button>
+                                <button class="star-btn" onclick="submitParentRating(4)">★ 4</button>
+                                <button class="star-btn" onclick="submitParentRating(5)">★ 5</button>
+                                <span id="pa-rating-saved" class="badge bg-green" style="display:none;">Verified by Parent</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card" style="background:#f8fafc;">
+                    <div class="card-header"><h2>Department Timetable & Today's Adjustments (<span id="pa-tt-dept">BCA</span>)</h2></div>
+                    <div id="pa-tt-schedule" style="font-size:0.93rem; font-weight:600; color:#1e293b; line-height:1.6;"></div>
+                    <img id="pa-tt-image" class="timetable-img" style="display:none;" alt="Department Timetable">
+                    <div id="pa-adj-box" style="margin-top:12px;"></div>
+                </div>
+
+                <h3 style="font-size:1rem; margin-bottom:10px;">Live Attendance Alerts, Marks & Faculty Messages</h3>
+                <div id="notif-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 5. STUDENTS LOGIN & SMART AI TUTOR (NO FACE SCAN REQUIRED) ================= -->
+    <div id="p-student" class="panel">
+        <div id="login-student" class="auth-wrapper">
+            <div class="auth-top">
+                <h2>Student Sign-In</h2>
+                <p>Sign in with your Roll Number & Password (No face scan required)</p>
+            </div>
+            <div class="auth-body">
+                <div class="fg"><label>Student Roll Number (ID)</label><input type="text" id="in-s-roll" placeholder="e.g. 202409"></div>
+                <div class="fg"><label>Password</label><input type="password" id="in-s-pass" value="student123"></div>
+                <button class="btn" style="width:100%" onclick="loginStudent()">Sign In to Student Dashboard & AI</button>
+            </div>
+        </div>
+
+        <div id="view-student" style="display:none;">
+            <div class="card">
+                <div class="card-header">
+                    <h2>Student Portal & AI Classroom Tutor</h2>
+                    <button class="btn btn-red" onclick="doLogout('student')">Sign Out</button>
+                </div>
+
+                <div class="profile-banner">
+                    <img id="stu-dash-img" class="avatar" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 24 24' fill='%2394a3b8'><path d='M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'/></svg>">
+                    <div style="flex:1;">
+                        <div style="font-size:1.18rem; font-weight:800;" id="stu-dash-name">Student</div>
+                        <div style="font-size:0.9rem; color:#475569;" id="stu-dash-meta">Department</div>
+                        <div id="stu-dash-badges" style="margin-top:6px;"></div>
+                    </div>
+                </div>
+
+                <div class="card" style="background:#f8fafc; border-color:#bfdbfe;">
+                    <div class="card-header">
+                        <h2>AI Classroom Tutor (Concept Explainer & Exam Coach)</h2>
+                        <button class="btn btn-purple" onclick="analyzeStudentPerformance()">Analyze My Marks & Attendance</button>
+                    </div>
+                    <div class="grid-2" style="margin-bottom:8px;">
+                        <div class="fg"><label>Subject</label><input type="text" id="ai-sub" list="subject-options" value="Artificial Intelligence"></div>
+                        <div class="fg">
+                            <label>Response Mode</label>
+                            <select id="ai-mode">
+                                <option value="explain">Detailed Concept + Real-World Example</option>
+                                <option value="exam">University Exam Questions (4M & 15M)</option>
+                                <option value="summary">Quick 5-Point Revision Sheet</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="chip-row">
+                        <span style="font-size:0.78rem; font-weight:700; color:#475569; align-self:center;">Quick Topics:</span>
+                        <button class="chip" onclick="quickAsk('Normalization in RDBMS (1NF, 2NF, 3NF)')">Normalization (1NF-3NF)</button>
+                        <button class="chip" onclick="quickAsk('Neural Networks & Backpropagation')">Neural Networks</button>
+                        <button class="chip" onclick="quickAsk('Deadlock Prevention & Recovery in DBMS')">Deadlocks in DBMS</button>
+                        <button class="chip" onclick="quickAsk('OSI Model 7 Layers')">OSI 7 Layers</button>
+                        <button class="chip" onclick="quickAsk('Digital Forensics Investigation Steps')">Digital Forensics</button>
+                    </div>
+
+                    <div class="ai-chat-box" id="ai-chat-history">
+                        <div class="chat-msg chat-ai">
+                            Welcome! Ask me any topic you found difficult in today's lecture, or click <b>"Analyze My Marks & Attendance"</b> for a personalized study plan.
+                        </div>
+                    </div>
+                    <div style="display:flex; gap:8px;">
+                        <input type="text" id="ai-question" placeholder="Type any concept from class..." onkeypress="if(event.key==='Enter') askCampusAI()">
+                        <button class="btn" onclick="askCampusAI()">Ask AI</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<canvas id="proc-canvas" width="64" height="64" style="display:none;"></canvas>
+
+<datalist id="dept-options">
+    <option value="BCA"><option value="BCom"><option value="BBA"><option value="BSc Psychology"><option value="BSc Cyber Forensics"><option value="BA English">
+</datalist>
+
+<datalist id="subject-options">
+    <option value="Artificial Intelligence"><option value="Database Management Systems (RDBMS)"><option value="Computer Networks"><option value="Digital Forensics & Cyber Law"><option value="Network Security & Cryptography"><option value="Financial Accounting"><option value="Corporate Law & Taxation"><option value="Principles of Management"><option value="Marketing Management"><option value="Cognitive Psychology"><option value="Abnormal & Clinical Psychology">
+</datalist>
+
+<script>
+    const locks = { marks: false, face: false, notif: false };
+    let enrollStream = null;
+    let attStream = null;
+    let liveScanInterval = null;
+    let pendingEnrollPhoto = "";
+    let pendingEnrollVector = null;
+    let activeTeacher = { name: "Soya", dept: "BCA" };
+    let activeStudentRoll = "";
+    let lastMatchedParentPhone = "";
+    let lastAttendanceMsg = "";
+    let uploadedTTImage = "";
+    const recentScanCooldown = {};
+
+    function playBeep() {
+        try {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = ctx.createOscillator(), gain = ctx.createGain();
+            osc.type = 'sine'; osc.frequency.setValueAtTime(880, ctx.currentTime);
+            gain.gain.setValueAtTime(0.14, ctx.currentTime);
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.start(); osc.stop(ctx.currentTime + 0.16);
+        } catch (e) {}
+    }
+
+    function showToast(title, msg) {
+        playBeep();
+        const box = document.getElementById('toast-box');
+        document.getElementById('toast-title').innerText = title;
+        document.getElementById('toast-msg').innerText = msg;
+        box.style.display = 'block';
+        clearTimeout(window.toastT);
+        window.toastT = setTimeout(() => { box.style.display = 'none'; }, 5500);
+    }
+
+    // Start with clean student database so ONLY enrolled faces are matched!
+    function getDB() {
+        const raw = localStorage.getItem('campus_rt_db_v8');
+        if (raw) return JSON.parse(raw);
+        const initial = {
+            teachers: [{ name: "Soya", dept: "BCA", username: "soya_bca", password: "teacher123" }],
+            students: {},
+            timetables: {
+                "BCA": {
+                    text: "Hr 1 (09:30-10:30): Artificial Intelligence | Hr 2 (10:30-11:30): RDBMS | Hr 3 (11:45-12:45): Computer Networks | Hr 4 (01:30-02:30): Network Security | Hr 5 (02:30-03:30): Digital Forensics",
+                    image: ""
+                }
+            },
+            adjustments: [],
+            teacherLeaves: [],
+            notifs: []
+        };
+        localStorage.setItem('campus_rt_db_v8', JSON.stringify(initial));
+        return initial;
+    }
+
+    function saveDB(db) {
+        try { localStorage.setItem('campus_rt_db_v8', JSON.stringify(db)); } catch (e) {}
+        syncRealTimeDashboards();
+        updateBadges();
+    }
+
+    // =========================================================================
+    // BIOMETRIC FACE FEATURE VECTOR EXTRACTION & COSINE SIMILARITY MATCHING
+    // =========================================================================
+    function extractFaceVectorFromSource(sourceEl, isVideo) {
+        const canvas = document.getElementById('proc-canvas');
+        const ctx = canvas.getContext('2d');
+        const sw = isVideo ? (sourceEl.videoWidth || 320) : sourceEl.width;
+        const sh = isVideo ? (sourceEl.videoHeight || 240) : sourceEl.height;
+        if (!sw || !sh) return null;
+
+        // Crop center face region inside the oval guide (middle 50% width, 65% height)
+        const cw = sw * 0.50;
+        const ch = sh * 0.65;
+        const cx = (sw - cw) / 2;
+        const cy = (sh - ch) / 2;
+
+        ctx.clearRect(0, 0, 64, 64);
+        ctx.drawImage(sourceEl, cx, cy, cw, ch, 0, 0, 64, 64);
+        const data = ctx.getImageData(0, 0, 64, 64).data;
+
+        // Downsample into 16x16 (256-D) + Horizontal & Vertical Edge Gradients (512-D)
+        const gray = new Float32Array(16 * 16);
+        let sum = 0;
+        for (let gy = 0; gy < 16; gy++) {
+            for (let gx = 0; gx < 16; gx++) {
+                let blockSum = 0;
+                for (let dy = 0; dy < 4; dy++) {
+                    for (let dx = 0; dx < 4; dx++) {
+                        const idx = ((gy * 4 + dy) * 64 + (gx * 4 + dx)) * 4;
+                        blockSum += (0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2]);
+                    }
+                }
+                const val = blockSum / 16.0;
+                gray[gy * 16 + gx] = val;
+                sum += val;
+            }
+        }
+
+        // Lighting normalization (zero-mean)
+        const mean = sum / 256.0;
+        const vec = new Float32Array(512);
+        for (let i = 0; i < 256; i++) {
+            vec[i] = gray[i] - mean;
+        }
+        // Sobel-style edge differences for facial structure (eyes, nose, jawline)
+        for (let y = 0; y < 16; y++) {
+            for (let x = 0; x < 16; x++) {
+                const idx = y * 16 + x;
+                const gx = x < 15 ? gray[idx + 1] - gray[idx] : 0;
+                const gy = y < 15 ? gray[idx + 16] - gray[idx] : 0;
+                vec[256 + idx] = Math.hypot(gx, gy);
+            }
+        }
+
+        // L2 Normalize vector
+        let norm = 0;
+        for (let i = 0; i < 512; i++) norm += vec[i] * vec[i];
+        norm = Math.sqrt(norm) || 1;
+        for (let i = 0; i < 512; i++) vec[i] /= norm;
+
+        return Array.from(vec);
+    }
+
+    function cosineSimilarity(v1, v2) {
+        if (!v1 || !v2 || v1.length !== v2.length) return 0;
+        let dot = 0;
+        for (let i = 0; i < v1.length; i++) dot += v1[i] * v2[i];
+        return dot;
+    }
+
+    // =========================================================================
+    // 1. ENROLL NEW STUDENT WITH FACE BIOMETRIC
+    // =========================================================================
+    async function openEnrollCam() {
+        try {
+            enrollStream = await navigator.mediaDevices.getUserMedia({ video: true });
+            document.getElementById('enroll-cam').srcObject = enrollStream;
+            document.getElementById('enroll-hud').innerText = "Align student's face inside the green oval & click Capture Face Sample";
+        } catch {
+            alert("Camera unavailable. Please use 'Upload Photo' button.");
+        }
+    }
+
+    function captureEnrollFace() {
+        const video = document.getElementById('enroll-cam');
+        if (!video.srcObject) return alert("Click 'Open Camera' first or use 'Upload Photo'.");
+
+        const vec = extractFaceVectorFromSource(video, true);
+        if (!vec) return;
+
+        // Capture compressed thumbnail
+        const tempC = document.createElement('canvas');
+        tempC.width = 200; tempC.height = 200;
+        const ctx = tempC.getContext('2d');
+        ctx.translate(200, 0); ctx.scale(-1, 1);
+        ctx.drawImage(video, 0, 0, 200, 200);
+        pendingEnrollPhoto = tempC.toDataURL('image/jpeg', 0.8);
+        pendingEnrollVector = vec;
+
+        document.getElementById('enroll-preview-row').style.display = 'flex';
+        document.getElementById('enroll-thumb').src = pendingEnrollPhoto;
+        document.getElementById('enroll-hud').innerText = "✓ Face Captured! Now enter Roll No, Name & Parent Mobile below and Save.";
+    }
+
+    function uploadEnrollFace(e) {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = ev => {
+            const img = new Image();
+            img.onload = () => {
+                const vec = extractFaceVectorFromSource(img, false);
+                const tempC = document.createElement('canvas');
+                tempC.width = 200; tempC.height = 200;
+                tempC.getContext('2d').drawImage(img, 0, 0, 200, 200);
+                pendingEnrollPhoto = tempC.toDataURL('image/jpeg', 0.8);
+                pendingEnrollVector = vec;
+
+                document.getElementById('enroll-preview-row').style.display = 'flex';
+                document.getElementById('enroll-thumb').src = pendingEnrollPhoto;
+                document.getElementById('enroll-hud').innerText = "✓ Photo Face Vector Extracted! Fill details below and Save.";
+            };
+            img.src = ev.target.result;
+        };
+        r.readAsDataURL(f);
+    }
+
+    function saveEnrolledStudentWithFace() {
+        const roll = document.getElementById('en-roll').value.trim();
+        const rawName = document.getElementById('en-name').value.trim();
+        const dept = document.getElementById('en-dept').value.trim() || "BCA";
+        const phone = document.getElementById('en-ph').value.trim();
+        const password = document.getElementById('en-pass').value.trim() || "student123";
+
+        if (!roll || !rawName || !phone) return alert("Please enter Roll Number, Student Name, and Parent Mobile.");
+        if (!pendingEnrollVector || !pendingEnrollPhoto) return alert("Please capture or upload the student's face first!");
+
+        const db = getDB();
+
+        // Duplicate Face Prevention Check (blocks registering same face under another student)
+        for (const existing of Object.values(db.students)) {
+            if (existing.roll !== roll && existing.faceVector) {
+                const sim = cosineSimilarity(pendingEnrollVector, existing.faceVector);
+                if (sim >= 0.88) {
+                    return alert(`Duplicate Face Blocked! This face is already registered under ${existing.name} (${existing.dept}).`);
+                }
+            }
+        }
+
+        const fullName = rawName.startsWith(roll) ? rawName : `${roll} - ${rawName}`;
+        db.students[roll] = {
+            roll, name: fullName, password, phone, dept,
+            photo: pendingEnrollPhoto,
+            faceVector: pendingEnrollVector,
+            totalSessions: 0, presentSessions: 0,
+            parentRating: 0, parentVerified: false, marks: {}
+        };
+
+        db.notifs.unshift({
+            ph: phone, type: "present",
+            title: `Student Enrolled with Face ID: ${fullName}`,
+            msg: `Biometric Face ID registered for ${fullName} (${dept}). Student Login ID: ${roll} | Password: ${password}.`,
+            time: "Just now", unread: true
+        });
+        saveDB(db);
+
+        // Reset enrollment form
+        document.getElementById('en-roll').value = "";
+        document.getElementById('en-name').value = "";
+        document.getElementById('en-ph').value = "";
+        pendingEnrollPhoto = "";
+        pendingEnrollVector = null;
+        document.getElementById('enroll-preview-row').style.display = 'none';
+        document.getElementById('enroll-hud').innerText = "Student Saved! Ready for next student.";
+
+        showToast("Student & Face Registered", `${fullName} enrolled. Parent alerts linked to ${phone}.`);
+    }
+
+    // =========================================================================
+    // 2. LIVE AUTOMATIC FACE RECOGNITION & PARENT NOTIFICATION
+    // =========================================================================
+    async function startLiveRecognition() {
+        if (locks.face) return alert("Face Recognition is locked by Principal.");
+        const db = getDB();
+        if (Object.keys(db.students).length === 0) {
+            return alert("No students enrolled yet! Please enroll at least one student with their face on the left first.");
+        }
+        try {
+            attStream = await navigator.mediaDevices.getUserMedia({ video: true });
+            document.getElementById('att-cam').srcObject = attStream;
+            document.getElementById('att-hud').innerText = "Scanning live camera for enrolled faces...";
+            clearInterval(liveScanInterval);
+            liveScanInterval = setInterval(() => scanSingleFrameNow(true), 1500);
+        } catch {
+            alert("Camera unavailable. Use 'Test Photo Match' button to test face recognition.");
+        }
+    }
+
+    function matchFaceVectorAgainstDatabase(liveVec) {
+        const db = getDB();
+        let bestStudent = null;
+        let bestScore = -1;
+
+        for (const stu of Object.values(db.students)) {
+            if (!stu.faceVector) continue;
+            const score = cosineSimilarity(liveVec, stu.faceVector);
+            if (score > bestScore) {
+                bestScore = score;
+                bestStudent = stu;
+            }
+        }
+        return { student: bestStudent, score: bestScore };
+    }
+
+    function processMatchedStudentAttendance(stu, score) {
+        const now = Date.now();
+        // Prevent duplicate spam within 15 seconds for the same recognized student
+        if (recentScanCooldown[stu.roll] && (now - recentScanCooldown[stu.roll]) < 15000) {
+            return;
+        }
+        recentScanCooldown[stu.roll] = now;
+
+        const db = getDB();
+        const target = db.students[stu.roll];
+        const i = getHourInfo();
+        const sub = document.getElementById('auto-sub').value.trim() || i.sub;
+        const st = i.late ? "Late" : "Present";
+        const pctMatch = Math.min(99, Math.round(score * 100));
+
+        target.totalSessions += 1;
+        target.presentSessions += 1;
+
+        const title = `Face Recognized: ${target.name} (${st.toUpperCase()})`;
+        const msg = `${target.name} (${target.dept}) verified via Face ID (${pctMatch}% match) for ${sub} [${i.hr}] at ${i.t}.`;
+
+        lastMatchedParentPhone = target.phone;
+        lastAttendanceMsg = msg;
+
+        // Update HUD & Green Recognition Banner
+        document.getElementById('att-hud').innerText = `✓ Recognized: ${target.name} (${pctMatch}% Match)`;
+        const resBox = document.getElementById('recognized-result-box');
+        resBox.style.display = 'flex';
+        document.getElementById('rec-stu-img').src = target.photo;
+        document.getElementById('rec-stu-title').innerText = `${target.name} (${target.dept}) — ${pctMatch}% Match`;
+        document.getElementById('rec-stu-sub').innerText = `Attendance: ${st} • Alert sent to Parent (${target.phone})`;
+
+        if (!locks.notif) {
+            db.notifs.unshift({
+                ph: target.phone,
+                type: st.toLowerCase(),
+                title,
+                msg,
+                time: `Today, ${i.t}`,
+                unread: true
+            });
+            showToast(title, `Notification delivered to Parent (${target.phone})!`);
+        }
+        saveDB(db);
+    }
+
+    function scanSingleFrameNow(isAutoLoop = false) {
+        const video = document.getElementById('att-cam');
+        if (!video.srcObject) {
+            if (!isAutoLoop) alert("Click 'Start Live Face Recognition' first.");
+            return;
+        }
+        const liveVec = extractFaceVectorFromSource(video, true);
+        if (!liveVec) return;
+
+        const { student, score } = matchFaceVectorAgainstDatabase(liveVec);
+        // Threshold 0.78 ensures only the actual enrolled person is matched!
+        if (student && score >= 0.78) {
+            processMatchedStudentAttendance(student, score);
+        } else {
+            document.getElementById('att-hud').innerText = "Scanning... Unknown Face (Not Enrolled)";
+        }
+    }
+
+    function recognizeUploadedPhoto(e) {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = ev => {
+            const img = new Image();
+            img.onload = () => {
+                const vec = extractFaceVectorFromSource(img, false);
+                const { student, score } = matchFaceVectorAgainstDatabase(vec);
+                if (student && score >= 0.78) {
+                    // Allow immediate test even if scanned recently
+                    delete recentScanCooldown[student.roll];
+                    processMatchedStudentAttendance(student, score);
+                } else {
+                    document.getElementById('recognized-result-box').style.display = 'none';
+                    alert("Face Not Recognized! This person does not match any enrolled student.");
+                }
+            };
+            img.src = ev.target.result;
+        };
+        r.readAsDataURL(f);
+    }
+
+    function sendWhatsAppAlert() {
+        if (!lastMatchedParentPhone) return alert("Scan and recognize a student first.");
+        const cleanPhone = lastMatchedParentPhone.length === 10 ? "91" + lastMatchedParentPhone : lastMatchedParentPhone;
+        window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(lastAttendanceMsg)}`, '_blank');
+    }
+
+    // =========================================================================
+    // STUDENT LOGIN (NO FACE SCAN REQUIRED)
+    // =========================================================================
+    function loginStudent() {
+        const roll = document.getElementById('in-s-roll').value.trim();
+        const pass = document.getElementById('in-s-pass').value.trim();
+        const db = getDB();
+        const stu = db.students[roll];
+        if (!stu || stu.password !== pass) {
+            return alert("Invalid Roll Number or Password! Ask your Teacher/HOD to enroll you first.");
+        }
+        activeStudentRoll = roll;
+        document.getElementById('login-student').style.display = 'none';
+        document.getElementById('view-student').style.display = 'block';
+        renderStudentDashboard();
+    }
+
+    function renderStudentDashboard() {
+        const db = getDB();
+        const stu = db.students[activeStudentRoll];
+        if (!stu) return;
+        document.getElementById('stu-dash-name').innerText = stu.name;
+        document.getElementById('stu-dash-meta').innerText = `Department: ${stu.dept} • Roll No: ${stu.roll} • Parent Mobile: ${stu.phone}`;
+        if (stu.photo) document.getElementById('stu-dash-img').src = stu.photo;
+        const attPct = stu.totalSessions > 0 ? Math.round((stu.presentSessions / stu.totalSessions) * 100) : 100;
+        const marksList = Object.entries(stu.marks).map(([s, m]) => `${s}: ${m.total}/100`).join(' | ') || 'No marks published yet';
+        document.getElementById('stu-dash-badges').innerHTML = `
+            <span class="badge ${attPct < 75 ? 'bg-red' : 'bg-green'}">Attendance: ${attPct}% (${stu.presentSessions}/${stu.totalSessions})</span>
+            <span class="badge bg-blue">${marksList}</span>
+        `;
+    }
+
+    function syncSelectedStudent(prefix) {
+        const db = getDB();
+        const roll = document.getElementById(prefix + '-stu-select').value;
+        const stu = db.students[roll];
+        if (stu) document.getElementById(prefix + '-ph').value = stu.phone;
+    }
+
+    function submitParentRating(stars) {
+        const ph = document.getElementById('in-pa-ph').value.trim();
+        const db = getDB();
+        const stu = Object.values(db.students).find(s => s.phone === ph);
+        if (stu) {
+            stu.parentRating = stars;
+            stu.parentVerified = true;
+            saveDB(db);
+            document.getElementById('pa-rating-saved').style.display = 'inline-block';
+            document.getElementById('pa-rating-saved').innerText = `★ ${stars}/5 Rated & 2nd-Level Verified`;
+            showToast("Parent Verification Saved", `Rated ${stars}/5 Stars & 2nd-Level Confirmed.`);
+        }
+    }
+
+    function updateBadges() {
+        const db = getDB();
+        const ph = (document.getElementById('in-pa-ph')?.value || "").trim();
+        const unread = ph ? db.notifs.filter(n => n.ph === ph && n.unread).length : db.notifs.filter(n => n.unread).length;
+        const pBadge = document.getElementById('top-parent-badge');
+        const banner = document.getElementById('parent-login-alert-banner');
+
+        if (unread > 0) {
+            pBadge.style.display = 'inline-block';
+            pBadge.innerText = "🔔 " + unread;
+            if (banner) {
+                banner.style.display = 'block';
+                banner.innerText = `🔔 ${unread} NEW parent notification(s) waiting! Enter your registered mobile number below.`;
+            }
+        } else {
+            pBadge.style.display = 'none';
+            if (banner) banner.style.display = 'none';
+        }
+        const tBadge = document.getElementById('top-teacher-badge');
+        if (tBadge) { tBadge.style.display = 'inline-block'; tBadge.innerText = "1"; }
+    }
+
+    function markAllRead() {
+        const db = getDB();
+        const ph = document.getElementById('in-pa-ph').value.trim();
+        db.notifs.forEach(n => { if (n.ph === ph) n.unread = false; });
+        saveDB(db);
+        showNotifs(ph);
+    }
+
+    function getHourInfo() {
+        const d = new Date(), m = d.getHours()*60 + d.getMinutes();
+        const t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        let hr = "Hour 5 (02:30 PM - 03:30 PM)", sub = "Digital Forensics & Cyber Law", late = false;
+
+        if (m >= 570 && m < 630) { hr = "Hour 1 (09:30 AM - 10:30 AM)"; sub = "Artificial Intelligence"; if (m > 580) late = true; }
+        else if (m >= 630 && m < 690) { hr = "Hour 2 (10:30 AM - 11:30 AM)"; sub = "Database Management Systems (RDBMS)"; if (m > 640) late = true; }
+        else if (m >= 705 && m < 765) { hr = "Hour 3 (11:45 AM - 12:45 PM)"; sub = "Computer Networks"; if (m > 715) late = true; }
+        else if (m >= 810 && m < 870) { hr = "Hour 4 (01:30 PM - 02:30 PM)"; sub = "Network Security & Cryptography"; if (m > 820) late = true; }
+        else if (m >= 870 && m < 930) { hr = "Hour 5 (02:30 PM - 03:30 PM)"; sub = "Digital Forensics & Cyber Law"; if (m > 880) late = true; }
+        else { hr = `1-Hour Session (${t})`; sub = "Artificial Intelligence"; }
+        return { hr, sub, t, late };
+    }
+
+    function refreshClock() {
+        const i = getHourInfo();
+        const hrEl = document.getElementById('auto-hr');
+        const subEl = document.getElementById('auto-sub');
+        const tNotif = document.getElementById('teacher-period-notif-text');
+        if (hrEl) hrEl.value = i.hr;
+        if (subEl && !subEl.dataset.edited) subEl.value = i.sub;
+        if (tNotif) tNotif.innerText = `${activeTeacher.name} (${activeTeacher.dept}) — Active Period: ${i.hr} | Subject: ${i.sub}`;
+    }
+    setInterval(refreshClock, 4000);
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const subEl = document.getElementById('auto-sub');
+        if (subEl) subEl.addEventListener('input', () => { subEl.dataset.edited = "true"; });
+        updateBadges();
+    });
+
+    function uploadTimetableImage(e) {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = ev => { uploadedTTImage = ev.target.result; };
+        r.readAsDataURL(f);
+    }
+
+    function saveDepartmentTimetable() {
+        const dept = document.getElementById('tt-dept').value.trim() || "BCA";
+        const text = document.getElementById('tt-text').value.trim();
+        const db = getDB();
+        db.timetables[dept] = { text, image: uploadedTTImage || (db.timetables[dept]?.image || "") };
+        Object.values(db.students).forEach(s => {
+            if (s.dept.toLowerCase() === dept.toLowerCase()) {
+                db.notifs.unshift({ ph: s.phone, type: "message", title: `Updated ${dept} Timetable`, msg: text, time: "Just now", unread: true });
+            }
+        });
+        saveDB(db);
+        showToast("Timetable Published", `${dept} timetable is now live on the Parent Portal.`);
+    }
+
+    function publishAdjustment() {
+        const hr = document.getElementById('adj-hr').value.trim();
+        const dept = document.getElementById('adj-dept').value.trim();
+        const sub = document.getElementById('adj-sub').value.trim();
+        const teacher = document.getElementById('adj-teacher').value.trim();
+        if (!hr || !sub || !teacher) return alert("Fill Hour, Adjusted Subject, and Substitute Faculty.");
+
+        const db = getDB();
+        const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        db.adjustments.unshift({ hr, dept, sub, teacher, by: activeTeacher.name, time: t });
+
+        Object.values(db.students).forEach(s => {
+            if (s.dept.toLowerCase() === dept.toLowerCase()) {
+                db.notifs.unshift({
+                    ph: s.phone, type: "adjustment",
+                    title: `Timetable Adjustment (${dept} - ${hr})`,
+                    msg: `Period adjusted to ${sub} handled by ${teacher} (Updated by ${activeTeacher.name} at ${t}).`,
+                    time: `Today, ${t}`, unread: true
+                });
+            }
+        });
+        saveDB(db);
+        showToast("Adjustment Published", `${hr} (${dept}) reassigned to ${teacher} for ${sub}.`);
+    }
+
+    function submitTeacherLeave() {
+        const date = document.getElementById('t-leave-date').value;
+        const type = document.getElementById('t-leave-type').value;
+        const reason = document.getElementById('t-leave-reason').value.trim();
+        if (!date || !reason) return alert("Select leave date and enter reason.");
+        const db = getDB();
+        db.teacherLeaves.unshift({ id: Date.now(), teacher: activeTeacher.name, dept: activeTeacher.dept, date, type, reason, status: "Pending" });
+        saveDB(db);
+        document.getElementById('t-leave-reason').value = "";
+        showToast("Leave Submitted", `Leave request sent to HOD & Principal for ${date}.`);
+    }
+
+    function approveLeave(id) {
+        const db = getDB();
+        const item = db.teacherLeaves.find(l => l.id === id);
+        if (item) item.status = "Approved";
+        saveDB(db);
+    }
+
+    function createTeacherAccount() {
+        const name = document.getElementById('new-t-name').value.trim();
+        const dept = document.getElementById('new-t-dept').value.trim();
+        const username = document.getElementById('new-t-user').value.trim();
+        const password = document.getElementById('new-t-pass').value.trim();
+        if (!name || !dept || !username || !password) return alert("Fill all fields.");
+        const db = getDB();
+        db.teachers.push({ name, dept, username, password });
+        saveDB(db);
+        document.getElementById('new-t-name').value = "";
+        document.getElementById('new-t-user').value = "";
+        document.getElementById('new-t-pass').value = "";
+        alert(`Teacher Login Created!\nUsername: ${username}\nPassword: ${password}`);
+    }
+
+    function loginTeacher() {
+        const u = document.getElementById('in-t-user').value.trim();
+        const p = document.getElementById('in-t-pass').value.trim();
+        const db = getDB();
+        const found = db.teachers.find(t => t.username === u && t.password === p);
+        if (!found) return alert("Invalid Credentials! Ask Principal to create your Username & Password.");
+        activeTeacher = found;
+        document.getElementById('login-teacher').style.display = 'none';
+        document.getElementById('view-teacher').style.display = 'block';
+        refreshClock();
+        syncRealTimeDashboards();
+    }
+
+    function calcPassProbability(student) {
+        const attPct = student.totalSessions > 0 ? Math.round((student.presentSessions / student.totalSessions) * 100) : 100;
+        const subs = Object.values(student.marks);
+        if (subs.length === 0) return attPct >= 75 ? 85 : 50;
+        const avgMark = subs.reduce((a, b) => a + b.total, 0) / subs.length;
+        return Math.min(99, Math.max(10, Math.round((avgMark * 0.7) + (attPct * 0.3))));
+    }
+
+    function syncRealTimeDashboards() {
+        const db = getDB();
+        const stuList = Object.values(db.students);
+        const count = stuList.length;
+
+        const optionsHTML = stuList.length
+            ? stuList.map(s => `<option value="${s.roll}">${s.name} (${s.dept})</option>`).join('')
+            : `<option value="">-- Enroll a student first --</option>`;
+
+        if (document.getElementById('mk-stu-select')) {
+            document.getElementById('mk-stu-select').innerHTML = optionsHTML;
+            syncSelectedStudent('mk');
+        }
+        if (document.getElementById('msg-stu-select')) {
+            document.getElementById('msg-stu-select').innerHTML = optionsHTML;
+            syncSelectedStudent('msg');
+        }
+
+        const tAccEl = document.getElementById('rt-teacher-accounts');
+        if (tAccEl) tAccEl.innerHTML = db.teachers.map(t => `<tr><td><strong>${t.name}</strong></td><td>${t.dept}</td><td><code>${t.username}</code></td><td><code>${t.password}</code></td></tr>`).join('');
+
+        const leaveHTML = db.teacherLeaves.length ? db.teacherLeaves.map(l => `
+            <tr>
+                <td><strong>${l.teacher}</strong></td><td>${l.dept}</td>
+                <td>${l.date} (${l.type}) - ${l.reason}</td>
+                <td><span class="badge ${l.status === 'Approved' ? 'bg-green' : 'bg-amber'}">${l.status}</span></td>
+                <td class="no-print"><button class="btn btn-outline" onclick="approveLeave(${l.id})">Approve</button></td>
+            </tr>
+        `).join('') : `<tr><td colspan="5">No faculty leave requests submitted yet.</td></tr>`;
+
+        if (document.getElementById('rt-principal-leaves')) document.getElementById('rt-principal-leaves').innerHTML = leaveHTML;
+        if (document.getElementById('rt-hod-leaves')) document.getElementById('rt-hod-leaves').innerHTML = leaveHTML;
+
+        let sumAtt = 0, sumProb = 0, sumMarks = 0, markCount = 0;
+        stuList.forEach(s => {
+            const att = s.totalSessions > 0 ? Math.round((s.presentSessions / s.totalSessions) * 100) : 100;
+            sumAtt += att;
+            sumProb += calcPassProbability(s);
+            Object.values(s.marks).forEach(m => { sumMarks += m.total; markCount++; });
+        });
+
+        document.getElementById('rt-p-students').innerText = count;
+        document.getElementById('rt-p-att').innerText = (count ? Math.round(sumAtt / count) : 100) + "%";
+        document.getElementById('rt-p-pass').innerText = (count ? Math.round(sumProb / count) : 100) + "%";
+
+        document.getElementById('rt-p-student-rows').innerHTML = stuList.length ? stuList.map(s => {
+            const att = s.totalSessions > 0 ? Math.round((s.presentSessions / s.totalSessions) * 100) : 100;
+            return `<tr><td><img src="${s.photo}" class="mini-avatar"><strong>${s.name}</strong></td><td><code>${s.roll}</code> / <code>${s.password}</code></td><td>${s.phone}</td><td><span class="badge bg-green">512-D Face Active</span></td><td>${att}% (${s.presentSessions}/${s.totalSessions})</td></tr>`;
+        }).join('') : `<tr><td colspan="5">No students enrolled yet.</td></tr>`;
+
+        document.getElementById('rt-hod-students').innerText = count;
+        document.getElementById('rt-hod-avg').innerText = (markCount ? Math.round(sumMarks / markCount) : 0) + " / 100";
+        document.getElementById('rt-hod-pass').innerText = (count ? Math.round(sumProb / count) : 100) + "%";
+
+        const subjectRows = [];
+        stuList.forEach(s => {
+            const prob = calcPassProbability(s);
+            Object.entries(s.marks).forEach(([sub, m]) => {
+                subjectRows.push(`<tr><td>${m.teacher || 'Faculty'}</td><td>${sub} (${s.dept})</td><td>${count}</td><td>${m.total}/100 (Exam ${m.exam} + CCA ${m.cca})</td><td><span class="badge ${prob >= 50 ? 'bg-green' : 'bg-red'}">${prob}%</span></td></tr>`);
+            });
+        });
+        document.getElementById('rt-hod-rows').innerHTML = subjectRows.length ? subjectRows.join('') : `<tr><td colspan="5">No subject marks entered yet.</td></tr>`;
+
+        document.getElementById('rt-teacher-rows').innerHTML = stuList.length ? stuList.map(s => {
+            const att = s.totalSessions > 0 ? Math.round((s.presentSessions / s.totalSessions) * 100) : 100;
+            const mText = Object.entries(s.marks).map(([sub, m]) => `${sub}: ${m.total}/100`).join('<br>') || '-';
+            return `<tr><td><img src="${s.photo}" class="mini-avatar"><strong>${s.name}</strong></td><td><code>${s.roll}</code> / <code>${s.password}</code></td><td>${s.dept}</td><td>${s.phone}</td><td>${s.presentSessions}/${s.totalSessions} (${att}%)</td><td>${mText}</td></tr>`;
+        }).join('') : `<tr><td colspan="6">Enroll a student above with their face photo to populate the register.</td></tr>`;
+    }
+
+    function openTab(role, btn) {
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+        document.getElementById('p-' + role).classList.add('active');
+        btn.classList.add('active');
+        syncRealTimeDashboards();
+        updateBadges();
+        if (role === 'parent' && document.getElementById('view-parent').style.display === 'block') loadParentProfileData();
+    }
+
+    function loadParentProfileData() {
+        const ph = document.getElementById('in-pa-ph').value.trim();
+        document.getElementById('lbl-pa-ph').innerText = ph;
+        const db = getDB();
+        const stu = Object.values(db.students).find(s => s.phone === ph);
+        const dept = stu ? stu.dept : "BCA";
+        if (stu) {
+            document.getElementById('pa-stu-name').innerText = stu.name + " (" + stu.dept + ")";
+            if (stu.photo) document.getElementById('pa-stu-img').src = stu.photo;
+            const attPct = stu.totalSessions > 0 ? Math.round((stu.presentSessions / stu.totalSessions) * 100) : 100;
+            document.getElementById('pa-att-warning').innerHTML = attPct < 75
+                ? `<span class="badge bg-red">⚠️ Attendance Shortage (${attPct}%)</span>`
+                : `<span class="badge bg-green">Face-Verified Student • Attendance: ${attPct}% (${stu.presentSessions}/${stu.totalSessions})</span>`;
+            if (stu.parentVerified) {
+                document.getElementById('pa-rating-saved').style.display = 'inline-block';
+                document.getElementById('pa-rating-saved').innerText = `★ ${stu.parentRating}/5 Rated & 2nd-Level Verified`;
+            }
+        } else {
+            document.getElementById('pa-stu-name').innerText = "Parent Account (" + ph + ")";
+        }
+        document.getElementById('pa-tt-dept').innerText = dept;
+        const tt = db.timetables[dept] || { text: "Standard 5-Hour College Timetable Active.", image: "" };
+        document.getElementById('pa-tt-schedule').innerText = tt.text;
+        const imgEl = document.getElementById('pa-tt-image');
+        if (tt.image) { imgEl.src = tt.image; imgEl.style.display = 'block'; } else { imgEl.style.display = 'none'; }
+
+        const deptAdjs = db.adjustments.filter(a => a.dept.toLowerCase() === dept.toLowerCase());
+        document.getElementById('pa-adj-box').innerHTML = deptAdjs.length
+            ? deptAdjs.map(a => `<div class="notif adjustment"><strong>⚡ Period Adjustment (${a.hr}):</strong> ${a.sub} taken by <b>${a.teacher}</b> <small>Updated at ${a.time}</small></div>`).join('')
+            : "";
+
+        showNotifs(ph);
+    }
+
+    function doLogin(role) {
+        if (role === 'parent') {
+            const ph = document.getElementById('in-pa-ph').value.trim();
+            if (!ph) return alert("Please enter the registered Parent Mobile Number.");
+        }
+        document.getElementById('login-' + role).style.display = 'none';
+        document.getElementById('view-' + role).style.display = 'block';
+        syncRealTimeDashboards();
+        if (role === 'hod') document.getElementById('lbl-hod-dept').innerText = document.getElementById('in-hod-dept').value;
+        if (role === 'parent') loadParentProfileData();
+    }
+
+    function doLogout(role) {
+        document.getElementById('login-' + role).style.display = 'block';
+        document.getElementById('view-' + role).style.display = 'none';
+        if (role === 'teacher') {
+            clearInterval(liveScanInterval);
+            if (enrollStream) enrollStream.getTracks().forEach(t => t.stop());
+            if (attStream) attStream.getTracks().forEach(t => t.stop());
+        }
+    }
+
+    function flipLock(k) {
+        locks[k] = !locks[k];
+        const el = document.getElementById('st-' + k);
+        el.className = locks[k] ? 'badge bg-red' : 'badge bg-green';
+        el.innerText = locks[k] ? 'LOCKED' : 'UNLOCKED';
+    }
+
+    function saveMarks() {
+        if (locks.marks) return alert("Locked by Principal.");
+        const roll = document.getElementById('mk-stu-select').value;
+        if (!roll) return alert("Please enroll a student first.");
+        const ph = document.getElementById('mk-ph').value.trim();
+        const sub = document.getElementById('mk-sub').value.trim();
+        if (!sub) return alert("Please enter a subject.");
+        const ex = +document.getElementById('mk-ex').value, cca = +document.getElementById('mk-cca').value;
+        const tot = ex + cca, res = tot >= 40 ? "PASSED" : "FAILED";
+        const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+        const db = getDB();
+        const stu = db.students[roll];
+        if (stu) stu.marks[sub] = { teacher: activeTeacher.name, exam: ex, cca: cca, total: tot };
+
+        const title = `Marks Published: ${sub}`;
+        const msg = `${stu ? stu.name : roll} - Exam: ${ex}/80, CCA: ${cca}/20. Total: ${tot}/100 (${res}). Published by ${activeTeacher.name}.`;
+
+        if (!locks.notif) {
+            db.notifs.unshift({ ph, type: "marks", title, msg, time: `Just now (${t})`, unread: true });
+            showToast(title, msg);
+        }
+        saveDB(db);
+    }
+
+    function sendTeacherNote() {
+        if (locks.notif) return alert("Notifications are locked by Principal.");
+        const ph = document.getElementById('msg-ph').value.trim();
+        const text = document.getElementById('msg-text').value.trim();
+        if (!ph || !text) return alert("Select a student and type your message.");
+        const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+        const title = `Message from Faculty (${activeTeacher.name})`;
+        const db = getDB();
+        db.notifs.unshift({ ph, type: "message", title, msg: text, time: `Today, ${t}`, unread: true });
+        saveDB(db);
+        document.getElementById('msg-text').value = "";
+        showToast(title, `Sent to Parent (${ph})`);
+    }
+
+    function showNotifs(ph) {
+        const db = getDB();
+        const all = db.notifs.filter(n => n.ph === ph);
+        const unreadCount = all.filter(n => n.unread).length;
+        document.getElementById('pa-notif-badge').innerText = `${all.length} Alerts (${unreadCount} New)`;
+        document.getElementById('notif-list').innerHTML = all.length ? all.map(n => `
+            <div class="notif ${n.type} ${n.unread ? 'unread' : ''}">
+                <strong>${n.title} ${n.unread ? '<span class="new-tag">NEW</span>' : ''}</strong>
+                <div>${n.msg}</div>
+                <small>${n.time}</small>
+            </div>
+        `).join('') : `<p>No notifications for ${ph} yet.</p>`;
+    }
+
+    // AI Classroom Tutor
+    const aiKnowledgeBank = [
+        {
+            keys: ["normal", "1nf", "2nf", "3nf", "rdbms", "dbms"],
+            title: "Database Normalization (1NF, 2NF, 3NF)",
+            body: `<b>Definition:</b> Normalization eliminates data redundancy and update anomalies.<br>
+                   • <b>1NF:</b> Atomic values in every column; no repeating groups.<br>
+                   • <b>2NF:</b> 1NF + no partial dependency on a composite primary key.<br>
+                   • <b>3NF:</b> 2NF + no transitive dependency (non-key attributes depend only on the primary key).`
+        },
+        {
+            keys: ["neural", "backprop", "ai", "artificial", "perceptron", "deep"],
+            title: "Artificial Neural Networks & Backpropagation",
+            body: `<b>How it Works:</b> Input Layer → Hidden Layers → Output Layer.<br>
+                   • <b>Forward Pass:</b> Inputs ($x_i$) × weights ($w_i$) + bias ($b$) through ReLU/Sigmoid.<br>
+                   • <b>Backpropagation:</b> Adjusts weights backward via Gradient Descent to minimize loss.`
+        },
+        {
+            keys: ["deadlock", "lock", "transaction", "acid"],
+            title: "Deadlocks & ACID Properties in DBMS",
+            body: `<b>Deadlock:</b> Two transactions wait indefinitely for each other's locks. Prevented via <i>Wait-Die</i> / <i>Wound-Wait</i> and detected using a <i>Wait-For Graph</i>.`
+        },
+        {
+            keys: ["osi", "network", "layer", "tcp", "ip"],
+            title: "OSI 7-Layer Reference Model",
+            body: `<b>Layers:</b> 1. Physical → 2. Data Link → 3. Network → 4. Transport → 5. Session → 6. Presentation → 7. Application.`
+        },
+        {
+            keys: ["forensic", "cyber", "evidence", "chain"],
+            title: "Digital Forensics Investigation Lifecycle",
+            body: `<b>Phases:</b> 1. Identification & Bit-Stream Imaging → 2. SHA-256 Hashing & Chain of Custody → 3. Artifact Analysis → 4. Legal Reporting.`
+        }
+    ];
+
+    function quickAsk(topic) {
+        document.getElementById('ai-question').value = topic;
+        askCampusAI();
+    }
+
+    function analyzeStudentPerformance() {
+        const db = getDB();
+        const stu = db.students[activeStudentRoll];
+        const chat = document.getElementById('ai-chat-history');
+        if (!stu) return;
+
+        const attPct = stu.totalSessions > 0 ? Math.round((stu.presentSessions / stu.totalSessions) * 100) : 100;
+        const entries = Object.entries(stu.marks);
+        let analysis = `<strong>📊 Personal Academic Diagnosis for ${stu.name}:</strong><br>`;
+        analysis += `• <b>Attendance:</b> ${attPct}% (${attPct < 75 ? '<span style="color:#dc2626;">Below 75% Threshold!</span>' : '<span style="color:#15803d;">Safe (Above 75%).</span>'})<br>`;
+
+        if (entries.length === 0) {
+            analysis += `• <b>Marks:</b> No internal/exam marks entered yet.`;
+        } else {
+            entries.forEach(([sub, m]) => {
+                analysis += `• <b>${sub}:</b> ${m.total}/100 (Exam: ${m.exam}/80, CCA: ${m.cca}/20)<br>`;
+            });
+        }
+        chat.innerHTML += `<div class="chat-msg chat-user">Analyze my marks and attendance</div>`;
+        chat.innerHTML += `<div class="chat-msg chat-ai">${analysis}</div>`;
+        chat.scrollTop = chat.scrollHeight;
+    }
+
+    function askCampusAI() {
+        const sub = document.getElementById('ai-sub').value.trim() || "General Subject";
+        const mode = document.getElementById('ai-mode').value;
+        const q = document.getElementById('ai-question').value.trim();
+        if (!q) return;
+
+        const chat = document.getElementById('ai-chat-history');
+        chat.innerHTML += `<div class="chat-msg chat-user">${q}</div>`;
+        document.getElementById('ai-question').value = "";
+
+        const lower = q.toLowerCase();
+        const matched = aiKnowledgeBank.find(item => item.keys.some(k => lower.includes(k)));
+
+        let reply = "";
+        if (matched) {
+            reply = `<strong>[${sub}] ${matched.title}</strong><br>${matched.body}`;
+        } else if (mode === "exam") {
+            reply = `<strong>[${sub} — University Exam Guide on "${q}"]</strong><br>1. (4 Marks) Define <i>${q}</i>.<br>2. (15 Marks) Explain architecture, working steps, and real-world applications of <i>${q}</i>.`;
+        } else if (mode === "summary") {
+            reply = `<strong>[${sub} — 5-Point Revision Notes: ${q}]</strong><br>• Core Concept, Architecture, Working Steps, Practical Example, and Key Advantages.`;
+        } else {
+            reply = `<strong>[${sub} — Concept Breakdown: ${q}]</strong><br>1. <b>What is it?</b> Core principle in ${sub}.<br>2. <b>Working:</b> Step-by-step input → processing → output.<br>3. <b>Real-World Example:</b> Practical college/industry use case.`;
+        }
+
+        setTimeout(() => {
+            chat.innerHTML += `<div class="chat-msg chat-ai">${reply}</div>`;
+            chat.scrollTop = chat.scrollHeight;
+        }, 250);
+    }
+
+    syncRealTimeDashboards();
+    updateBadges();
+</script>
 </body>
 </html>
