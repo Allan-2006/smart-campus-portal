@@ -36,29 +36,53 @@
             color: #ffffff; border-radius: 8px; display: flex; align-items: center; justify-content: center;
             font-size: 1rem; font-weight: 700;
         }
-        .tabs { display: flex; flex-wrap: wrap; gap: 5px; background: #f1f5f9; padding: 5px; border-radius: 10px; border: 1px solid var(--border); }
-        .tab {
-            padding: 8px 15px; border: none; background: transparent; color: var(--text-sub);
-            border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; transition: 0.2s;
-            display: flex; align-items: center; gap: 5px;
-        }
-        .tab.active { background: var(--bg-white); color: var(--primary); box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08); }
 
-        .nav-pill {
-            background: var(--red); color: #ffffff; font-size: 0.7rem; font-weight: 800;
-            padding: 2px 6px; border-radius: 99px; animation: pulseBadge 1.5s infinite;
+        .role-pill-header {
+            background: var(--primary-soft); color: var(--primary-dark);
+            padding: 6px 14px; border-radius: 99px; font-size: 0.84rem; font-weight: 700;
+            border: 1px solid #bfdbfe; display: none; align-items: center; gap: 10px;
         }
-        @keyframes pulseBadge { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
 
         .container { max-width: 1200px; margin: 24px auto; padding: 0 18px; }
         .panel { display: none; }
         .panel.active { display: block; }
+
+        /* Landing Role Selection Gate */
+        .gate-wrapper { max-width: 820px; margin: 45px auto; text-align: center; }
+        .gate-title { font-size: 1.85rem; font-weight: 800; color: var(--primary-dark); margin-bottom: 8px; }
+        .gate-sub { font-size: 0.98rem; color: var(--text-sub); margin-bottom: 30px; }
+        .role-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+        .role-card {
+            background: var(--bg-white); border: 1.5px solid var(--border); border-radius: 16px;
+            padding: 26px 20px; cursor: pointer; transition: 0.2s;
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04); text-align: center;
+            position: relative;
+        }
+        .role-card:hover { border-color: var(--primary); transform: translateY(-3px); box-shadow: 0 12px 24px rgba(29, 78, 216, 0.12); }
+        .role-icon {
+            width: 52px; height: 52px; margin: 0 auto 12px; border-radius: 14px;
+            background: var(--primary-soft); color: var(--primary);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.35rem; font-weight: 800;
+        }
+        .role-card h3 { font-size: 1.12rem; font-weight: 800; color: var(--text-main); margin-bottom: 6px; }
+        .role-card p { font-size: 0.83rem; color: var(--text-sub); line-height: 1.4; }
+        .gate-badge {
+            position: absolute; top: 12px; right: 12px;
+            background: var(--red); color: #ffffff; font-size: 0.72rem; font-weight: 800;
+            padding: 3px 9px; border-radius: 99px;
+        }
 
         .auth-wrapper { max-width: 430px; margin: 35px auto; background: var(--bg-white); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.07); }
         .auth-top { background: linear-gradient(135deg, #1e3a8a, #2563eb); color: #ffffff; padding: 22px 26px; }
         .auth-top h2 { font-size: 1.25rem; margin-bottom: 4px; }
         .auth-top p { font-size: 0.85rem; color: #dbeafe; }
         .auth-body { padding: 24px 26px; }
+        .back-role-btn {
+            background: none; border: none; color: var(--primary); font-weight: 700;
+            font-size: 0.85rem; cursor: pointer; margin-bottom: 14px; display: inline-flex; align-items: center; gap: 4px;
+        }
+        .back-role-btn:hover { text-decoration: underline; }
 
         .card { background: var(--bg-white); border: 1px solid var(--border); border-radius: 14px; padding: 20px 24px; margin-bottom: 20px; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03); }
         .card-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding-bottom: 12px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
@@ -148,10 +172,9 @@
         }
 
         @media (max-width: 860px) {
-            header { padding: 12px 16px; justify-content: center; text-align: center; }
-            .tabs { width: 100%; justify-content: center; }
-            .tab { padding: 7px 11px; font-size: 0.82rem; }
-            .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+            header { padding: 12px 16px; }
+            .role-grid, .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+            .gate-title { font-size: 1.45rem; }
             .card { padding: 16px; }
             .toast-popup { left: 16px; right: 16px; max-width: none; }
         }
@@ -166,20 +189,13 @@
 <body>
 
 <header>
-    <div class="brand">
+    <div class="brand" style="cursor:pointer;" onclick="returnToRoleGate()">
         <div class="brand-icon">SC</div>
         <span>Smart Campus Portal</span>
     </div>
-    <div class="tabs">
-        <button class="tab active" onclick="openTab('principal', this)">Principal</button>
-        <button class="tab" onclick="openTab('hod', this)">HOD</button>
-        <button class="tab" onclick="openTab('teacher', this)">
-            Teachers <span id="top-teacher-badge" class="nav-pill" style="display:none;">1</span>
-        </button>
-        <button class="tab" onclick="openTab('parent', this)">
-            Parents <span id="top-parent-badge" class="nav-pill" style="display:none;">0</span>
-        </button>
-        <button class="tab" onclick="openTab('student', this)">Students & AI</button>
+    <div id="active-role-indicator" class="role-pill-header">
+        <span id="active-role-label">Role</span>
+        <button onclick="returnToRoleGate()" style="background:none; border:none; color:#dc2626; font-weight:800; cursor:pointer; font-size:0.8rem;">Switch Role</button>
     </div>
 </header>
 
@@ -191,17 +207,59 @@
 
 <div class="container">
 
+    <!-- ================= 0. ROLE SELECTION GATE ("WHO ARE YOU?") ================= -->
+    <div id="p-gate" class="panel active">
+        <div class="gate-wrapper">
+            <h1 class="gate-title">Welcome to Smart Campus Portal</h1>
+            <p class="gate-sub">Select your role below to sign in to your dedicated workspace</p>
+
+            <div class="role-grid">
+                <div class="role-card" onclick="selectRole('principal', 'Principal Portal')">
+                    <div class="role-icon">PR</div>
+                    <h3>Principal</h3>
+                    <p>Institutional analytics, faculty accounts, leave approvals & system controls</p>
+                </div>
+
+                <div class="role-card" onclick="selectRole('hod', 'HOD Portal')">
+                    <div class="role-icon">HD</div>
+                    <h3>Head of Department</h3>
+                    <p>Department pass rates, timetable publishing & faculty leave approvals</p>
+                </div>
+
+                <div class="role-card" onclick="selectRole('teacher', 'Faculty / Teacher Portal')">
+                    <div class="role-icon">TR</div>
+                    <h3>Teacher / Faculty</h3>
+                    <p>512-D face enrollment, live attendance recognition, marks & adjustments</p>
+                </div>
+
+                <div class="role-card" onclick="selectRole('parent', 'Parent Portal')">
+                    <span id="gate-parent-badge" class="gate-badge" style="display:none;">0 New</span>
+                    <div class="role-icon">PA</div>
+                    <h3>Parent / Guardian</h3>
+                    <p>Live attendance alerts, department timetable, progress card & verification</p>
+                </div>
+
+                <div class="role-card" onclick="selectRole('student', 'Student & AI Tutor Portal')">
+                    <div class="role-icon">ST</div>
+                    <h3>Student</h3>
+                    <p>View attendance & exam scores and study with the AI Classroom Tutor</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- ================= 1. PRINCIPAL ================= -->
-    <div id="p-principal" class="panel active">
+    <div id="p-principal" class="panel">
         <div id="login-principal" class="auth-wrapper">
             <div class="auth-top">
                 <h2>Principal Sign-In</h2>
-                <p>Institutional overview, faculty credentials, ratings & controls</p>
+                <p>Enter institutional administrator credentials</p>
             </div>
             <div class="auth-body">
-                <div class="fg"><label>Username</label><input type="text" id="in-p-user" value="principal_admin"></div>
-                <div class="fg"><label>Password</label><input type="password" value="admin123"></div>
-                <button class="btn" style="width:100%" onclick="doLogin('principal')">Sign In to Dashboard</button>
+                <button class="back-role-btn" onclick="returnToRoleGate()">&larr; Back to Role Selection</button>
+                <div class="fg"><label>Principal Username</label><input type="text" id="in-p-user" placeholder="Enter username"></div>
+                <div class="fg"><label>Password</label><input type="password" id="in-p-pass" placeholder="Enter password"></div>
+                <button class="btn" style="width:100%" onclick="doLogin('principal')">Sign In as Principal</button>
             </div>
         </div>
 
@@ -277,13 +335,14 @@
         <div id="login-hod" class="auth-wrapper">
             <div class="auth-top">
                 <h2>HOD Sign-In</h2>
-                <p>Enroll students with face capture, upload timetable & manage department</p>
+                <p>Sign in with your Department HOD credentials</p>
             </div>
             <div class="auth-body">
+                <button class="back-role-btn" onclick="returnToRoleGate()">&larr; Back to Role Selection</button>
                 <div class="fg"><label>Department</label><input type="text" id="in-hod-dept" list="dept-options" value="BCA"></div>
-                <div class="fg"><label>HOD Username</label><input type="text" value="hod_admin"></div>
-                <div class="fg"><label>Password</label><input type="password" value="hod123"></div>
-                <button class="btn" style="width:100%" onclick="doLogin('hod')">Sign In to Dashboard</button>
+                <div class="fg"><label>HOD Username</label><input type="text" id="in-hod-user" placeholder="Enter HOD username"></div>
+                <div class="fg"><label>Password</label><input type="password" id="in-hod-pass" placeholder="Enter password"></div>
+                <button class="btn" style="width:100%" onclick="doLogin('hod')">Sign In as HOD</button>
             </div>
         </div>
 
@@ -341,19 +400,20 @@
         <div id="login-teacher" class="auth-wrapper">
             <div class="auth-top">
                 <h2>Teacher Sign-In</h2>
-                <p>Sign in with Principal-assigned credentials</p>
+                <p>Enter your Principal-assigned Teacher Username & Password</p>
             </div>
             <div class="auth-body">
-                <div class="fg"><label>Teacher Username</label><input type="text" id="in-t-user" value="soya_bca"></div>
-                <div class="fg"><label>Password</label><input type="password" id="in-t-pass" value="teacher123"></div>
-                <button class="btn" style="width:100%" onclick="loginTeacher()">Sign In to Dashboard</button>
+                <button class="back-role-btn" onclick="returnToRoleGate()">&larr; Back to Role Selection</button>
+                <div class="fg"><label>Teacher Username</label><input type="text" id="in-t-user" placeholder="Enter your username"></div>
+                <div class="fg"><label>Password</label><input type="password" id="in-t-pass" placeholder="Enter your password"></div>
+                <button class="btn" style="width:100%" onclick="loginTeacher()">Sign In to Faculty Dashboard</button>
             </div>
         </div>
 
         <div id="view-teacher" style="display:none;">
             <div class="period-alert-banner">
                 <div>
-                    <div style="font-size:0.78rem; font-weight:800; color:var(--primary); text-transform:uppercase;">🔔 Today's Period Notification</div>
+                    <div style="font-size:0.78rem; font-weight:800; color:var(--primary); text-transform:uppercase;">Today's Period Notification</div>
                     <div style="font-size:1.05rem; font-weight:700;" id="teacher-period-notif-text">Loading current period schedule...</div>
                 </div>
                 <div class="no-print" style="display:flex; gap:8px;">
@@ -362,9 +422,7 @@
                 </div>
             </div>
 
-            <!-- STEP A & STEP B SIDE BY SIDE: LEFT = ENROLL STUDENT WITH FACE, RIGHT = LIVE FACE RECOGNITION ATTENDANCE -->
             <div class="grid-2 no-print">
-                <!-- 1. NEW STUDENT FACE ENROLLMENT (Saves Face + Name + Parent Mobile) -->
                 <div class="card" style="border-top: 4px solid var(--primary);">
                     <div class="card-header"><h2>1. Enroll New Student & Capture Face</h2></div>
                     <p style="font-size:0.84rem; color:var(--text-sub); margin-bottom:10px;">
@@ -398,11 +456,10 @@
                     <button class="btn btn-green" style="width:100%;" onclick="saveEnrolledStudentWithFace()">+ Save Student & Register Face Biometric</button>
                 </div>
 
-                <!-- 2. AUTOMATIC FACE RECOGNITION ATTENDANCE (Identifies Who is in Camera Automatically!) -->
                 <div class="card" style="border-top: 4px solid var(--green);">
                     <div class="card-header"><h2>2. Live Face Recognition Attendance</h2></div>
                     <p style="font-size:0.84rem; color:var(--text-sub); margin-bottom:10px;">
-                        Show the student's face to the camera. The system will automatically detect their name, mark attendance, and alert their parent.
+                        Show the student's face to the camera. The system automatically detects their name, marks attendance, and alerts their parent.
                     </p>
                     <div class="cam-box">
                         <video id="att-cam" autoplay playsinline></video>
@@ -417,11 +474,10 @@
                         </label>
                     </div>
 
-                    <!-- Recognized Student Result Card -->
                     <div id="recognized-result-box" style="display:none; align-items:center; gap:14px; background:#dcfce7; border:1.5px solid #22c55e; padding:12px 14px; border-radius:10px; margin-bottom:12px;">
                         <img id="rec-stu-img" style="width:54px; height:54px; border-radius:50%; object-fit:cover; border:2px solid #15803d;">
                         <div style="flex:1;">
-                            <div style="font-size:0.76rem; font-weight:800; color:#15803d; text-transform:uppercase;">✓ Identity Matched Automatically</div>
+                            <div style="font-size:0.76rem; font-weight:800; color:#15803d; text-transform:uppercase;">Identity Matched Automatically</div>
                             <div style="font-size:1.05rem; font-weight:800; color:#0f172a;" id="rec-stu-title"></div>
                             <div style="font-size:0.82rem; color:#334155;" id="rec-stu-sub"></div>
                         </div>
@@ -437,7 +493,6 @@
                 </div>
             </div>
 
-            <!-- Marks Entry & Instant Adjustment -->
             <div class="grid-2 no-print">
                 <div class="card">
                     <div class="card-header"><h2>Subject Marks & CCA Entry</h2></div>
@@ -505,13 +560,14 @@
     <div id="p-parent" class="panel">
         <div id="login-parent" class="auth-wrapper">
             <div class="auth-top">
-                <h2>Parent Sign-In</h2>
-                <p>Enter the registered Parent Mobile Number to view alerts & profile</p>
+                <h2>Parent / Guardian Sign-In</h2>
+                <p>Enter your registered mobile number to view your child's live updates</p>
             </div>
             <div class="auth-body">
+                <button class="back-role-btn" onclick="returnToRoleGate()">&larr; Back to Role Selection</button>
                 <div id="parent-login-alert-banner" style="display:none; background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; padding:10px 12px; border-radius:8px; font-size:0.85rem; font-weight:700; margin-bottom:14px;"></div>
-                <div class="fg"><label>Registered Mobile Number</label><input type="text" id="in-pa-ph" placeholder="Enter enrolled parent mobile" oninput="updateBadges()"></div>
-                <div class="fg"><label>Parent Name</label><input type="text" placeholder="Optional"></div>
+                <div class="fg"><label>Registered Mobile Number</label><input type="text" id="in-pa-ph" placeholder="Enter registered parent mobile" oninput="updateBadges()"></div>
+                <div class="fg"><label>Parent Name</label><input type="text" placeholder="Enter your name"></div>
                 <button class="btn" style="width:100%" onclick="doLogin('parent')">Sign In to Parent Portal</button>
             </div>
         </div>
@@ -560,17 +616,18 @@
         </div>
     </div>
 
-    <!-- ================= 5. STUDENTS LOGIN & SMART AI TUTOR (NO FACE SCAN REQUIRED) ================= -->
+    <!-- ================= 5. STUDENTS LOGIN & AI TUTOR ================= -->
     <div id="p-student" class="panel">
         <div id="login-student" class="auth-wrapper">
             <div class="auth-top">
                 <h2>Student Sign-In</h2>
-                <p>Sign in with your Roll Number & Password (No face scan required)</p>
+                <p>Sign in with your Roll Number & Password</p>
             </div>
             <div class="auth-body">
-                <div class="fg"><label>Student Roll Number (ID)</label><input type="text" id="in-s-roll" placeholder="e.g. 202409"></div>
-                <div class="fg"><label>Password</label><input type="password" id="in-s-pass" value="student123"></div>
-                <button class="btn" style="width:100%" onclick="loginStudent()">Sign In to Student Dashboard & AI</button>
+                <button class="back-role-btn" onclick="returnToRoleGate()">&larr; Back to Role Selection</button>
+                <div class="fg"><label>Student Roll Number (ID)</label><input type="text" id="in-s-roll" placeholder="Enter your Roll Number"></div>
+                <div class="fg"><label>Password</label><input type="password" id="in-s-pass" placeholder="Enter your password"></div>
+                <button class="btn" style="width:100%" onclick="loginStudent()">Sign In to Student Portal</button>
             </div>
         </div>
 
@@ -656,6 +713,32 @@
     let uploadedTTImage = "";
     const recentScanCooldown = {};
 
+    // =========================================================================
+    // ROLE GATE NAVIGATION (STRICT SINGLE-ROLE VIEW)
+    // =========================================================================
+    function selectRole(role, labelText) {
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        document.getElementById('p-' + role).classList.add('active');
+        document.getElementById('login-' + role).style.display = 'block';
+        document.getElementById('view-' + role).style.display = 'none';
+
+        const pill = document.getElementById('active-role-indicator');
+        pill.style.display = 'flex';
+        document.getElementById('active-role-label').innerText = labelText;
+        updateBadges();
+    }
+
+    function returnToRoleGate() {
+        clearInterval(liveScanInterval);
+        if (enrollStream) enrollStream.getTracks().forEach(t => t.stop());
+        if (attStream) attStream.getTracks().forEach(t => t.stop());
+
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        document.getElementById('p-gate').classList.add('active');
+        document.getElementById('active-role-indicator').style.display = 'none';
+        updateBadges();
+    }
+
     function playBeep() {
         try {
             const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -677,9 +760,8 @@
         window.toastT = setTimeout(() => { box.style.display = 'none'; }, 5500);
     }
 
-    // Start with clean student database so ONLY enrolled faces are matched!
     function getDB() {
-        const raw = localStorage.getItem('campus_rt_db_v8');
+        const raw = localStorage.getItem('campus_rt_db_v9');
         if (raw) return JSON.parse(raw);
         const initial = {
             teachers: [{ name: "Soya", dept: "BCA", username: "soya_bca", password: "teacher123" }],
@@ -694,19 +776,17 @@
             teacherLeaves: [],
             notifs: []
         };
-        localStorage.setItem('campus_rt_db_v8', JSON.stringify(initial));
+        localStorage.setItem('campus_rt_db_v9', JSON.stringify(initial));
         return initial;
     }
 
     function saveDB(db) {
-        try { localStorage.setItem('campus_rt_db_v8', JSON.stringify(db)); } catch (e) {}
+        try { localStorage.setItem('campus_rt_db_v9', JSON.stringify(db)); } catch (e) {}
         syncRealTimeDashboards();
         updateBadges();
     }
 
-    // =========================================================================
-    // BIOMETRIC FACE FEATURE VECTOR EXTRACTION & COSINE SIMILARITY MATCHING
-    // =========================================================================
+    // 512-D Biometric Face Feature Extraction & Cosine Similarity
     function extractFaceVectorFromSource(sourceEl, isVideo) {
         const canvas = document.getElementById('proc-canvas');
         const ctx = canvas.getContext('2d');
@@ -714,18 +794,14 @@
         const sh = isVideo ? (sourceEl.videoHeight || 240) : sourceEl.height;
         if (!sw || !sh) return null;
 
-        // Crop center face region inside the oval guide (middle 50% width, 65% height)
-        const cw = sw * 0.50;
-        const ch = sh * 0.65;
-        const cx = (sw - cw) / 2;
-        const cy = (sh - ch) / 2;
+        const cw = sw * 0.50, ch = sh * 0.65;
+        const cx = (sw - cw) / 2, cy = (sh - ch) / 2;
 
         ctx.clearRect(0, 0, 64, 64);
         ctx.drawImage(sourceEl, cx, cy, cw, ch, 0, 0, 64, 64);
         const data = ctx.getImageData(0, 0, 64, 64).data;
 
-        // Downsample into 16x16 (256-D) + Horizontal & Vertical Edge Gradients (512-D)
-        const gray = new Float32Array(16 * 16);
+        const gray = new Float32Array(256);
         let sum = 0;
         for (let gy = 0; gy < 16; gy++) {
             for (let gx = 0; gx < 16; gx++) {
@@ -742,13 +818,9 @@
             }
         }
 
-        // Lighting normalization (zero-mean)
         const mean = sum / 256.0;
         const vec = new Float32Array(512);
-        for (let i = 0; i < 256; i++) {
-            vec[i] = gray[i] - mean;
-        }
-        // Sobel-style edge differences for facial structure (eyes, nose, jawline)
+        for (let i = 0; i < 256; i++) vec[i] = gray[i] - mean;
         for (let y = 0; y < 16; y++) {
             for (let x = 0; x < 16; x++) {
                 const idx = y * 16 + x;
@@ -758,12 +830,10 @@
             }
         }
 
-        // L2 Normalize vector
         let norm = 0;
         for (let i = 0; i < 512; i++) norm += vec[i] * vec[i];
         norm = Math.sqrt(norm) || 1;
         for (let i = 0; i < 512; i++) vec[i] /= norm;
-
         return Array.from(vec);
     }
 
@@ -774,9 +844,6 @@
         return dot;
     }
 
-    // =========================================================================
-    // 1. ENROLL NEW STUDENT WITH FACE BIOMETRIC
-    // =========================================================================
     async function openEnrollCam() {
         try {
             enrollStream = await navigator.mediaDevices.getUserMedia({ video: true });
@@ -790,11 +857,9 @@
     function captureEnrollFace() {
         const video = document.getElementById('enroll-cam');
         if (!video.srcObject) return alert("Click 'Open Camera' first or use 'Upload Photo'.");
-
         const vec = extractFaceVectorFromSource(video, true);
         if (!vec) return;
 
-        // Capture compressed thumbnail
         const tempC = document.createElement('canvas');
         tempC.width = 200; tempC.height = 200;
         const ctx = tempC.getContext('2d');
@@ -805,7 +870,7 @@
 
         document.getElementById('enroll-preview-row').style.display = 'flex';
         document.getElementById('enroll-thumb').src = pendingEnrollPhoto;
-        document.getElementById('enroll-hud').innerText = "✓ Face Captured! Now enter Roll No, Name & Parent Mobile below and Save.";
+        document.getElementById('enroll-hud').innerText = "Face Captured! Enter Roll No, Name & Parent Mobile below and Save.";
     }
 
     function uploadEnrollFace(e) {
@@ -823,7 +888,7 @@
 
                 document.getElementById('enroll-preview-row').style.display = 'flex';
                 document.getElementById('enroll-thumb').src = pendingEnrollPhoto;
-                document.getElementById('enroll-hud').innerText = "✓ Photo Face Vector Extracted! Fill details below and Save.";
+                document.getElementById('enroll-hud').innerText = "Photo Face Vector Extracted! Fill details below and Save.";
             };
             img.src = ev.target.result;
         };
@@ -841,8 +906,6 @@
         if (!pendingEnrollVector || !pendingEnrollPhoto) return alert("Please capture or upload the student's face first!");
 
         const db = getDB();
-
-        // Duplicate Face Prevention Check (blocks registering same face under another student)
         for (const existing of Object.values(db.students)) {
             if (existing.roll !== roll && existing.faceVector) {
                 const sim = cosineSimilarity(pendingEnrollVector, existing.faceVector);
@@ -855,8 +918,7 @@
         const fullName = rawName.startsWith(roll) ? rawName : `${roll} - ${rawName}`;
         db.students[roll] = {
             roll, name: fullName, password, phone, dept,
-            photo: pendingEnrollPhoto,
-            faceVector: pendingEnrollVector,
+            photo: pendingEnrollPhoto, faceVector: pendingEnrollVector,
             totalSessions: 0, presentSessions: 0,
             parentRating: 0, parentVerified: false, marks: {}
         };
@@ -869,7 +931,6 @@
         });
         saveDB(db);
 
-        // Reset enrollment form
         document.getElementById('en-roll').value = "";
         document.getElementById('en-name').value = "";
         document.getElementById('en-ph').value = "";
@@ -877,13 +938,9 @@
         pendingEnrollVector = null;
         document.getElementById('enroll-preview-row').style.display = 'none';
         document.getElementById('enroll-hud').innerText = "Student Saved! Ready for next student.";
-
         showToast("Student & Face Registered", `${fullName} enrolled. Parent alerts linked to ${phone}.`);
     }
 
-    // =========================================================================
-    // 2. LIVE AUTOMATIC FACE RECOGNITION & PARENT NOTIFICATION
-    // =========================================================================
     async function startLiveRecognition() {
         if (locks.face) return alert("Face Recognition is locked by Principal.");
         const db = getDB();
@@ -897,32 +954,24 @@
             clearInterval(liveScanInterval);
             liveScanInterval = setInterval(() => scanSingleFrameNow(true), 1500);
         } catch {
-            alert("Camera unavailable. Use 'Test Photo Match' button to test face recognition.");
+            alert("Camera unavailable. Use 'Test Photo Match' button.");
         }
     }
 
     function matchFaceVectorAgainstDatabase(liveVec) {
         const db = getDB();
-        let bestStudent = null;
-        let bestScore = -1;
-
+        let bestStudent = null, bestScore = -1;
         for (const stu of Object.values(db.students)) {
             if (!stu.faceVector) continue;
             const score = cosineSimilarity(liveVec, stu.faceVector);
-            if (score > bestScore) {
-                bestScore = score;
-                bestStudent = stu;
-            }
+            if (score > bestScore) { bestScore = score; bestStudent = stu; }
         }
         return { student: bestStudent, score: bestScore };
     }
 
     function processMatchedStudentAttendance(stu, score) {
         const now = Date.now();
-        // Prevent duplicate spam within 15 seconds for the same recognized student
-        if (recentScanCooldown[stu.roll] && (now - recentScanCooldown[stu.roll]) < 15000) {
-            return;
-        }
+        if (recentScanCooldown[stu.roll] && (now - recentScanCooldown[stu.roll]) < 15000) return;
         recentScanCooldown[stu.roll] = now;
 
         const db = getDB();
@@ -941,8 +990,7 @@
         lastMatchedParentPhone = target.phone;
         lastAttendanceMsg = msg;
 
-        // Update HUD & Green Recognition Banner
-        document.getElementById('att-hud').innerText = `✓ Recognized: ${target.name} (${pctMatch}% Match)`;
+        document.getElementById('att-hud').innerText = `Recognized: ${target.name} (${pctMatch}% Match)`;
         const resBox = document.getElementById('recognized-result-box');
         resBox.style.display = 'flex';
         document.getElementById('rec-stu-img').src = target.photo;
@@ -950,14 +998,7 @@
         document.getElementById('rec-stu-sub').innerText = `Attendance: ${st} • Alert sent to Parent (${target.phone})`;
 
         if (!locks.notif) {
-            db.notifs.unshift({
-                ph: target.phone,
-                type: st.toLowerCase(),
-                title,
-                msg,
-                time: `Today, ${i.t}`,
-                unread: true
-            });
+            db.notifs.unshift({ ph: target.phone, type: st.toLowerCase(), title, msg, time: `Today, ${i.t}`, unread: true });
             showToast(title, `Notification delivered to Parent (${target.phone})!`);
         }
         saveDB(db);
@@ -973,7 +1014,6 @@
         if (!liveVec) return;
 
         const { student, score } = matchFaceVectorAgainstDatabase(liveVec);
-        // Threshold 0.78 ensures only the actual enrolled person is matched!
         if (student && score >= 0.78) {
             processMatchedStudentAttendance(student, score);
         } else {
@@ -990,7 +1030,6 @@
                 const vec = extractFaceVectorFromSource(img, false);
                 const { student, score } = matchFaceVectorAgainstDatabase(vec);
                 if (student && score >= 0.78) {
-                    // Allow immediate test even if scanned recently
                     delete recentScanCooldown[student.roll];
                     processMatchedStudentAttendance(student, score);
                 } else {
@@ -1009,9 +1048,47 @@
         window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(lastAttendanceMsg)}`, '_blank');
     }
 
-    // =========================================================================
-    // STUDENT LOGIN (NO FACE SCAN REQUIRED)
-    // =========================================================================
+    // Role Logins (Strictly Isolated per Role)
+    function doLogin(role) {
+        if (role === 'principal') {
+            const u = document.getElementById('in-p-user').value.trim();
+            const p = document.getElementById('in-p-pass').value.trim();
+            if (u !== "principal_admin" || p !== "admin123") {
+                return alert("Invalid Principal Credentials! (Default: principal_admin / admin123)");
+            }
+        }
+        if (role === 'hod') {
+            const u = document.getElementById('in-hod-user').value.trim();
+            const p = document.getElementById('in-hod-pass').value.trim();
+            if (u !== "hod_admin" || p !== "hod123") {
+                return alert("Invalid HOD Credentials! (Default: hod_admin / hod123)");
+            }
+            document.getElementById('lbl-hod-dept').innerText = document.getElementById('in-hod-dept').value;
+        }
+        if (role === 'parent') {
+            const ph = document.getElementById('in-pa-ph').value.trim();
+            if (!ph) return alert("Please enter the registered Parent Mobile Number.");
+        }
+
+        document.getElementById('login-' + role).style.display = 'none';
+        document.getElementById('view-' + role).style.display = 'block';
+        syncRealTimeDashboards();
+        if (role === 'parent') loadParentProfileData();
+    }
+
+    function loginTeacher() {
+        const u = document.getElementById('in-t-user').value.trim();
+        const p = document.getElementById('in-t-pass').value.trim();
+        const db = getDB();
+        const found = db.teachers.find(t => t.username === u && t.password === p);
+        if (!found) return alert("Invalid Teacher Credentials! Ask Principal to create your Username & Password.");
+        activeTeacher = found;
+        document.getElementById('login-teacher').style.display = 'none';
+        document.getElementById('view-teacher').style.display = 'block';
+        refreshClock();
+        syncRealTimeDashboards();
+    }
+
     function loginStudent() {
         const roll = document.getElementById('in-s-roll').value.trim();
         const pass = document.getElementById('in-s-pass').value.trim();
@@ -1024,6 +1101,12 @@
         document.getElementById('login-student').style.display = 'none';
         document.getElementById('view-student').style.display = 'block';
         renderStudentDashboard();
+    }
+
+    function doLogout(role) {
+        document.getElementById('login-' + role).style.display = 'block';
+        document.getElementById('view-' + role).style.display = 'none';
+        returnToRoleGate();
     }
 
     function renderStudentDashboard() {
@@ -1066,22 +1149,19 @@
         const db = getDB();
         const ph = (document.getElementById('in-pa-ph')?.value || "").trim();
         const unread = ph ? db.notifs.filter(n => n.ph === ph && n.unread).length : db.notifs.filter(n => n.unread).length;
-        const pBadge = document.getElementById('top-parent-badge');
+        const gateBadge = document.getElementById('gate-parent-badge');
         const banner = document.getElementById('parent-login-alert-banner');
 
         if (unread > 0) {
-            pBadge.style.display = 'inline-block';
-            pBadge.innerText = "🔔 " + unread;
+            if (gateBadge) { gateBadge.style.display = 'inline-block'; gateBadge.innerText = `${unread} New`; }
             if (banner) {
                 banner.style.display = 'block';
-                banner.innerText = `🔔 ${unread} NEW parent notification(s) waiting! Enter your registered mobile number below.`;
+                banner.innerText = `${unread} NEW parent notification(s) waiting! Enter your registered mobile number below.`;
             }
         } else {
-            pBadge.style.display = 'none';
+            if (gateBadge) gateBadge.style.display = 'none';
             if (banner) banner.style.display = 'none';
         }
-        const tBadge = document.getElementById('top-teacher-badge');
-        if (tBadge) { tBadge.style.display = 'inline-block'; tBadge.innerText = "1"; }
     }
 
     function markAllRead() {
@@ -1203,19 +1283,6 @@
         alert(`Teacher Login Created!\nUsername: ${username}\nPassword: ${password}`);
     }
 
-    function loginTeacher() {
-        const u = document.getElementById('in-t-user').value.trim();
-        const p = document.getElementById('in-t-pass').value.trim();
-        const db = getDB();
-        const found = db.teachers.find(t => t.username === u && t.password === p);
-        if (!found) return alert("Invalid Credentials! Ask Principal to create your Username & Password.");
-        activeTeacher = found;
-        document.getElementById('login-teacher').style.display = 'none';
-        document.getElementById('view-teacher').style.display = 'block';
-        refreshClock();
-        syncRealTimeDashboards();
-    }
-
     function calcPassProbability(student) {
         const attPct = student.totalSessions > 0 ? Math.round((student.presentSessions / student.totalSessions) * 100) : 100;
         const subs = Object.values(student.marks);
@@ -1294,16 +1361,6 @@
         }).join('') : `<tr><td colspan="6">Enroll a student above with their face photo to populate the register.</td></tr>`;
     }
 
-    function openTab(role, btn) {
-        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-        document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
-        document.getElementById('p-' + role).classList.add('active');
-        btn.classList.add('active');
-        syncRealTimeDashboards();
-        updateBadges();
-        if (role === 'parent' && document.getElementById('view-parent').style.display === 'block') loadParentProfileData();
-    }
-
     function loadParentProfileData() {
         const ph = document.getElementById('in-pa-ph').value.trim();
         document.getElementById('lbl-pa-ph').innerText = ph;
@@ -1315,7 +1372,7 @@
             if (stu.photo) document.getElementById('pa-stu-img').src = stu.photo;
             const attPct = stu.totalSessions > 0 ? Math.round((stu.presentSessions / stu.totalSessions) * 100) : 100;
             document.getElementById('pa-att-warning').innerHTML = attPct < 75
-                ? `<span class="badge bg-red">⚠️ Attendance Shortage (${attPct}%)</span>`
+                ? `<span class="badge bg-red">Attendance Shortage (${attPct}%)</span>`
                 : `<span class="badge bg-green">Face-Verified Student • Attendance: ${attPct}% (${stu.presentSessions}/${stu.totalSessions})</span>`;
             if (stu.parentVerified) {
                 document.getElementById('pa-rating-saved').style.display = 'inline-block';
@@ -1332,32 +1389,10 @@
 
         const deptAdjs = db.adjustments.filter(a => a.dept.toLowerCase() === dept.toLowerCase());
         document.getElementById('pa-adj-box').innerHTML = deptAdjs.length
-            ? deptAdjs.map(a => `<div class="notif adjustment"><strong>⚡ Period Adjustment (${a.hr}):</strong> ${a.sub} taken by <b>${a.teacher}</b> <small>Updated at ${a.time}</small></div>`).join('')
+            ? deptAdjs.map(a => `<div class="notif adjustment"><strong>Period Adjustment (${a.hr}):</strong> ${a.sub} taken by <b>${a.teacher}</b> <small>Updated at ${a.time}</small></div>`).join('')
             : "";
 
         showNotifs(ph);
-    }
-
-    function doLogin(role) {
-        if (role === 'parent') {
-            const ph = document.getElementById('in-pa-ph').value.trim();
-            if (!ph) return alert("Please enter the registered Parent Mobile Number.");
-        }
-        document.getElementById('login-' + role).style.display = 'none';
-        document.getElementById('view-' + role).style.display = 'block';
-        syncRealTimeDashboards();
-        if (role === 'hod') document.getElementById('lbl-hod-dept').innerText = document.getElementById('in-hod-dept').value;
-        if (role === 'parent') loadParentProfileData();
-    }
-
-    function doLogout(role) {
-        document.getElementById('login-' + role).style.display = 'block';
-        document.getElementById('view-' + role).style.display = 'none';
-        if (role === 'teacher') {
-            clearInterval(liveScanInterval);
-            if (enrollStream) enrollStream.getTracks().forEach(t => t.stop());
-            if (attStream) attStream.getTracks().forEach(t => t.stop());
-        }
     }
 
     function flipLock(k) {
@@ -1421,7 +1456,6 @@
         `).join('') : `<p>No notifications for ${ph} yet.</p>`;
     }
 
-    // AI Classroom Tutor
     const aiKnowledgeBank = [
         {
             keys: ["normal", "1nf", "2nf", "3nf", "rdbms", "dbms"],
@@ -1434,8 +1468,8 @@
         {
             keys: ["neural", "backprop", "ai", "artificial", "perceptron", "deep"],
             title: "Artificial Neural Networks & Backpropagation",
-            body: `<b>How it Works:</b> Input Layer → Hidden Layers → Output Layer.<br>
-                   • <b>Forward Pass:</b> Inputs ($x_i$) × weights ($w_i$) + bias ($b$) through ReLU/Sigmoid.<br>
+            body: `<b>How it Works:</b> Input Layer &rarr; Hidden Layers &rarr; Output Layer.<br>
+                   • <b>Forward Pass:</b> Inputs ($x_i$) &times; weights ($w_i$) + bias ($b$) through ReLU/Sigmoid.<br>
                    • <b>Backpropagation:</b> Adjusts weights backward via Gradient Descent to minimize loss.`
         },
         {
@@ -1446,12 +1480,12 @@
         {
             keys: ["osi", "network", "layer", "tcp", "ip"],
             title: "OSI 7-Layer Reference Model",
-            body: `<b>Layers:</b> 1. Physical → 2. Data Link → 3. Network → 4. Transport → 5. Session → 6. Presentation → 7. Application.`
+            body: `<b>Layers:</b> 1. Physical &rarr; 2. Data Link &rarr; 3. Network &rarr; 4. Transport &rarr; 5. Session &rarr; 6. Presentation &rarr; 7. Application.`
         },
         {
             keys: ["forensic", "cyber", "evidence", "chain"],
             title: "Digital Forensics Investigation Lifecycle",
-            body: `<b>Phases:</b> 1. Identification & Bit-Stream Imaging → 2. SHA-256 Hashing & Chain of Custody → 3. Artifact Analysis → 4. Legal Reporting.`
+            body: `<b>Phases:</b> 1. Identification & Bit-Stream Imaging &rarr; 2. SHA-256 Hashing & Chain of Custody &rarr; 3. Artifact Analysis &rarr; 4. Legal Reporting.`
         }
     ];
 
@@ -1468,7 +1502,7 @@
 
         const attPct = stu.totalSessions > 0 ? Math.round((stu.presentSessions / stu.totalSessions) * 100) : 100;
         const entries = Object.entries(stu.marks);
-        let analysis = `<strong>📊 Personal Academic Diagnosis for ${stu.name}:</strong><br>`;
+        let analysis = `<strong>Personal Academic Diagnosis for ${stu.name}:</strong><br>`;
         analysis += `• <b>Attendance:</b> ${attPct}% (${attPct < 75 ? '<span style="color:#dc2626;">Below 75% Threshold!</span>' : '<span style="color:#15803d;">Safe (Above 75%).</span>'})<br>`;
 
         if (entries.length === 0) {
@@ -1504,7 +1538,7 @@
         } else if (mode === "summary") {
             reply = `<strong>[${sub} — 5-Point Revision Notes: ${q}]</strong><br>• Core Concept, Architecture, Working Steps, Practical Example, and Key Advantages.`;
         } else {
-            reply = `<strong>[${sub} — Concept Breakdown: ${q}]</strong><br>1. <b>What is it?</b> Core principle in ${sub}.<br>2. <b>Working:</b> Step-by-step input → processing → output.<br>3. <b>Real-World Example:</b> Practical college/industry use case.`;
+            reply = `<strong>[${sub} — Concept Breakdown: ${q}]</strong><br>1. <b>What is it?</b> Core principle in ${sub}.<br>2. <b>Working:</b> Step-by-step input &rarr; processing &rarr; output.<br>3. <b>Real-World Example:</b> Practical college/industry use case.`;
         }
 
         setTimeout(() => {
