@@ -1,32 +1,45 @@
 # Smart Campus Portal
 **AI-Powered Face Recognition Attendance & Student Management System**
 
-* **Programme:** BCA (Honours) — Sixth Semester (`MG6SECBCA300`: Software Development Lab)
-* **Institution:** Department of Computer Applications, KMM College of Arts and Science, Chovvara (Mahatma Gandhi University, Kottayam)
-* **Developer:** Allan Joly (`Allan-2006`)
+- **Programme:** BCA (Honours) — Sixth Semester (`MG6SECBCA300`: Software Development Lab)
+- **Institution:** Department of Computer Applications, KMM College of Arts and Science, Chovvara (Mahatma Gandhi University, Kottayam)
+- **Developer:** Allan Joly (`Allan-2006`)
 
 ---
 
 ## Overview
-Smart Campus Portal is a web-based academic administration and biometric attendance system built with **Python 3.12**, **FastAPI**, **OpenCV**, and **SQLite3**. It automates hour-wise classroom attendance (Hours 1–5) using live webcam facial recognition and anti-spoof eye-blink liveness verification, while integrating student records, exam marks analytics, `<75%` eligibility tracking, CSV exports, and automated WhatsApp parent notifications.
+Smart Campus Portal is a full-stack web-based academic administration and biometric attendance system built with **Python 3.12**, **FastAPI**, **OpenCV**, and **SQLite3**. It automates hour-wise classroom attendance (Hours 1–5) using live webcam 512-D facial recognition and anti-spoof eye-blink liveness verification, while integrating an isolated role-selection login gate and dedicated portals for **Principal**, **HOD**, **Teachers**, **Parents**, and **Students (with an AI Classroom Tutor)**, department timetable uploads, instant period adjustments, `<75%` eligibility alerts, CSV/PDF reports, and automated WhatsApp parent notifications.
+
+---
+
+## Daily / Phase-Wise Development Log (GitHub Tracking)
+
+| Phase / Date | Module & Milestone Completed | Key Deliverables & Updates |
+| :--- | :--- | :--- |
+| **Phase 0** *(Dec 1–2, 2026)* | Project Proposal & System Architecture | Problem statement, 14-point index, system flowcharts, algorithm selection, and `docs/phase0_project_proposal.pdf`. |
+| **Phase 1** *(Dec 3, 2026)* | 3NF Database & Core Backend Setup | Normalized SQLite3 schema (`database/schema.sql`), SQLAlchemy models (`backend/database.py`), and SRS document (`docs/srs_and_design.pdf`). |
+| **Phase 2** *(Dec 4, 2026)* | OpenCV 512-D Biometric Engine & RBAC | Haar Cascade face detection, 512-D Intensity + Sobel Gradient extractor, eye-blink liveness check (`backend/cv_engine.py`), and JWT/role-based dashboards. |
+| **Phase 3** *(Dec 4, 2026)* | Automated Testing & Final Report | Unit, integration, and system test suite (`tests/test_smart_campus.py`), `tests/test_plan_and_results.pdf`, and `docs/final_project_report.pdf`. |
+| **Phase 4** *(Dec 5, 2026)* | Live Auto-Recognition, Timetables & Student AI | Biometric face enrollment with duplicate blocking (`>= 0.88`), real-time auto-recognition (`>= 0.78`), HOD timetable uploads, instant period adjustments, teacher leave approvals, parent star-rating verification, and Student AI Classroom Tutor (`frontend/index.html`). |
+| **Phase 5** *(Dec 6, 2026)* | Isolated Role-Selection Gate & Access Security | Replaced open top navigation tabs with a dedicated Role-Selection Gate (`Principal`, `HOD`, `Teacher`, `Parent`, `Student`) so each user sees only their own sign-in screen and authorized workspace (`frontend/index.html`). |
 
 ---
 
 ## Key Features
-* **Role-Based Access Control (RBAC):** Self-service registration and JWT-secured dashboards for **Principal**, **Head of Department (HOD)**, and **Teachers (Hours 1–5)**[cite: 50, 53].
-* **Multi-Angle Face ID & Duplicate Blocking:** Captures `FRONT`, `LEFT`, and `RIGHT` facial templates and prevents duplicate roll-number or duplicate face registration across students[cite: 50, 51, 53].
-* **Anti-Spoof Liveness Detection:** Evaluates a multi-frame webcam burst for natural eye-blink transitions (`open → closed → open`) and facial micro-motion to block printed photo and screen spoofs[cite: 50, 54].
-* **Hour-Wise Attendance & Auto-Absent Close:** Marks recognized students `PRESENT`, supports manual `LATE`/`OD` overrides, automatically marks unscanned students `ABSENT` upon closing an hour session, and generates instant WhatsApp parent alert links (`https://wa.me/...`)[cite: 50, 53].
-* **Academic Marks & Analytics:** Stores Internal 1, Internal 2, Model, and Assignment marks and computes class average, highest/lowest scores, and pass rates[cite: 50, 51, 53].
-* **Eligibility Reporting & Governance:** Flags students below the `75%` attendance threshold, exports attendance logs as CSV, and lets Principal/HOD users tune cosine similarity (`>= 0.78`) and liveness toggles[cite: 50, 51, 53].
+- **Isolated Role-Selection Gate & 5-Role Access Control:** Users first select their role (`Principal`, `HOD`, `Teacher`, `Parent`, or `Student`) and see only their dedicated sign-in interface and authorized dashboard.
+- **Biometric Face Enrollment & Automatic Recognition:** Captures 512-D facial vectors during student enrollment, blocks duplicate face registrations across students, and automatically identifies enrolled students via live camera (`Cosine Similarity >= 0.78`).
+- **Anti-Spoof Liveness Detection:** Evaluates multi-frame webcam captures for eye-blink transitions (`open → closed → open`) and facial micro-motion to prevent photo/screen spoofing.
+- **Department Timetables, Instant Adjustments & Teacher Leaves:** Allows HODs to publish department timetables (text + image) to parents, teachers to broadcast instant period substitutions, and faculty to submit leave requests for HOD/Principal approval.
+- **Hour-Wise Attendance & WhatsApp / Portal Parent Alerts:** Marks recognized students `PRESENT` or `LATE`, flags `<75%` attendance shortages, delivers live unread alert badges to the Parent Portal, and generates instant WhatsApp alert links (`https://wa.me/...`).
+- **Academic Marks, Dual Verification & AI Classroom Tutor:** Computes Exam (80) + CCA (20) totals and pass probabilities, supports 2nd-level parent star-rating verification, and provides students with an AI Classroom Tutor for concept explanations and exam revision.
 
 ---
 
 ## Tech Stack & Algorithms
-* **Backend:** Python 3.12, FastAPI, Uvicorn, SQLAlchemy, Passlib (`bcrypt`), Python-JOSE (`JWT`)[cite: 52, 53]
-* **Computer Vision:** OpenCV (`opencv-contrib-python`), NumPy — Viola-Jones Haar Cascades (`frontalface`, `profileface`, `eye_tree_eyeglasses`), CLAHE illumination normalization, 512-D L2-normalized Intensity + Sobel Gradient descriptors, and Cosine Similarity matching (`>= 0.78`)[cite: 50, 54]
-* **Database:** SQLite3 (3NF normalized relational schema with foreign keys, unique constraints, and WAL mode)[cite: 50, 51, 52]
-* **Frontend:** HTML5, CSS3, Vanilla JavaScript, Browser Webcam API (`navigator.mediaDevices.getUserMedia`)[cite: 50, 55]
+- **Backend:** Python 3.12, FastAPI, Uvicorn, SQLAlchemy, Passlib (`bcrypt`), Python-JOSE (`JWT`)
+- **Computer Vision:** OpenCV (`opencv-contrib-python`), NumPy — Viola-Jones Haar Cascades (`frontalface`, `profileface`, `eye_tree_eyeglasses`), CLAHE illumination normalization, 512-D L2-normalized Intensity + Sobel Gradient descriptors, and Cosine Similarity matching (`>= 0.78`)
+- **Database:** SQLite3 (3NF normalized relational schema with foreign keys, unique constraints, and WAL mode)
+- **Frontend:** Responsive HTML5, CSS3, Vanilla JavaScript, Browser Webcam API (`navigator.mediaDevices.getUserMedia`), Print/PDF Progress Cards
 
 ---
 
@@ -45,10 +58,10 @@ smart-campus-portal/
 │   ├── srs_and_design.pdf
 │   └── final_project_report.pdf
 ├── frontend/
-│   ├── index.html            # Landing page
+│   ├── index.html            # Role-selection gate, 5-role portal, 512-D face recognition & Student AI Tutor
 │   ├── login.html            # Role-based sign-in & faculty registration
-│   ├── dashboard.html        # Main academic & webcam attendance workspace
-│   ├── style.css             # Responsive dark-slate UI styling
+│   ├── dashboard.html        # Academic & webcam attendance workspace
+│   ├── style.css             # Responsive UI styling
 │   └── script.js             # Webcam burst capture, API integration & reporting logic
 ├── tests/
 │   ├── test_smart_campus.py  # Automated Unit, Integration & System test suite
