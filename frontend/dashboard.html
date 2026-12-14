@@ -17,23 +17,29 @@
     </div>
 
     <nav class="sidebar-nav">
-      <button class="nav-item active" data-section="attendanceSection" onclick="showSection('attendanceSection', this)">
+      <button class="nav-item" id="navFrontDeskBtn" data-section="frontDeskSection" onclick="showSection('frontDeskSection', this)">
+        Front Desk &amp; Fees
+      </button>
+      <button class="nav-item" id="navStudentPortalBtn" data-section="studentPortalSection" onclick="showSection('studentPortalSection', this)">
+        Leave &amp; 75% Tracker
+      </button>
+      <button class="nav-item active" id="navAttendanceBtn" data-section="attendanceSection" onclick="showSection('attendanceSection', this)">
         Live Face Attendance
       </button>
-      <button class="nav-item" data-section="studentsSection" onclick="showSection('studentsSection', this)">
+      <button class="nav-item" id="navStudentsBtn" data-section="studentsSection" onclick="showSection('studentsSection', this)">
         Students &amp; Face ID
       </button>
-      <button class="nav-item" data-section="coursesSection" onclick="showSection('coursesSection', this)">
+      <button class="nav-item" id="navCoursesBtn" data-section="coursesSection" onclick="showSection('coursesSection', this)">
         Courses &amp; Subjects
       </button>
-      <button class="nav-item" data-section="marksSection" onclick="showSection('marksSection', this)">
+      <button class="nav-item" id="navMarksBtn" data-section="marksSection" onclick="showSection('marksSection', this)">
         Marks &amp; Statistics
       </button>
-      <button class="nav-item" data-section="reportsSection" onclick="showSection('reportsSection', this)">
-        Reports &amp; WhatsApp Alerts
+      <button class="nav-item" id="navReportsBtn" data-section="reportsSection" onclick="showSection('reportsSection', this)">
+        Reports &amp; Shortage Alerts
       </button>
       <button class="nav-item" id="navSettingsBtn" data-section="settingsSection" onclick="showSection('settingsSection', this)">
-        System Controls
+        HOD / Principal Controls
       </button>
     </nav>
 
@@ -45,6 +51,197 @@
 
   <main class="main-content">
     <div id="globalToast" class="alert hidden"></div>
+
+    <!-- 0A. FRONT DESK LIVE CAMERA ADMISSION, FEES & LIVE-PHOTO ID CARD -->
+    <section id="frontDeskSection" class="panel hidden">
+      <div class="panel-header">
+        <h2>Front Desk Live-Photo Enrollment &amp; Fee Tracker</h2>
+        <span class="badge badge-open">Live Camera Required</span>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>1. Capture Live Student Photo (Mandatory)</h3>
+          <p class="muted">Live webcam capture is required to generate an official student ID card. Blank ID cards without a live photo are disabled.</p>
+          <div class="webcam-box">
+            <video id="fdVideo" autoplay playsinline muted></video>
+            <canvas id="fdCanvas" class="hidden"></canvas>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-outline" onclick="startCamera('fdVideo')">Start Admission Camera</button>
+            <button type="button" class="btn btn-success" onclick="captureFrontDeskLivePhoto()">Capture Live Photo</button>
+          </div>
+          <div id="fdPhotoPreviewBox" class="result-box hidden mt-20">
+            <strong>Live Photo Captured!</strong>
+            <div style="margin-top:8px;">
+              <img id="fdCapturedPreviewImg" src="" alt="Live Student Photo" style="width:110px; height:130px; object-fit:cover; border-radius:6px; border:2px solid #22c55e;" />
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>2. Student Details &amp; Fee Plan</h3>
+          <form id="fdEnrollForm">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="fdFullName">Student Full Name</label>
+                <input type="text" id="fdFullName" placeholder="e.g., Allan Joly" required />
+              </div>
+              <div class="form-group">
+                <label for="fdDepartment">Department</label>
+                <select id="fdDepartment">
+                  <option value="BCA">BCA</option>
+                  <option value="BBA">BBA</option>
+                  <option value="BCOM">B.Com</option>
+                  <option value="BSC">B.Sc Computer Science</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="fdSemester">Semester</label>
+                <select id="fdSemester">
+                  <option value="1">Semester 1</option>
+                  <option value="2">Semester 2</option>
+                  <option value="3">Semester 3</option>
+                  <option value="4">Semester 4</option>
+                  <option value="5">Semester 5</option>
+                  <option value="6">Semester 6</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="fdParentName">Parent / Guardian Name</label>
+                <input type="text" id="fdParentName" placeholder="Parent Name" required />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="fdParentPhone">Parent WhatsApp Phone</label>
+                <input type="text" id="fdParentPhone" placeholder="919876543210" required />
+              </div>
+              <div class="form-group">
+                <label for="fdPassword">Student / Parent Password</label>
+                <input type="text" id="fdPassword" value="Pass@123" required />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="fdFeePlan">Fee Payment Plan</label>
+                <select id="fdFeePlan">
+                  <option value="MONTHLY_5000">Monthly Installment (₹5,000 / month)</option>
+                  <option value="SEMESTER_FULL">Full Semester Fee</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="fdInitialFeeStatus">Initial Payment Status</label>
+                <select id="fdInitialFeeStatus">
+                  <option value="PAID">PAID (Current Month ₹5,000 / Sem Paid)</option>
+                  <option value="UNPAID">UNPAID (Pending)</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" id="fdEnrollSubmitBtn" class="btn btn-primary btn-block" disabled>
+              Capture Live Photo First to Enroll &amp; Generate ID
+            </button>
+          </form>
+          <div id="fdEnrollResult" class="result-box hidden mt-20"></div>
+        </div>
+      </div>
+
+      <div class="card mt-20">
+        <div class="panel-header">
+          <h3>Student Fee Status Ledger (Semester Paid/Unpaid &amp; ₹5,000 Monthly)</h3>
+          <button type="button" class="btn btn-outline btn-sm" onclick="loadFeesTable()">Refresh Fees</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Permanent ID</th>
+                <th>Student Name</th>
+                <th>Plan</th>
+                <th>Month Status (₹5,000)</th>
+                <th>Months Paid</th>
+                <th>Semester Status</th>
+                <th>Last Note</th>
+                <th>Front Desk Actions</th>
+              </tr>
+            </thead>
+            <tbody id="feesTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 0B. STUDENT & PARENT 75% LEAVE IMPACT CALCULATOR -->
+    <section id="studentPortalSection" class="panel hidden">
+      <div class="panel-header">
+        <h2>Student 75% Attendance &amp; Leave Impact Calculator</h2>
+        <span id="spBadge" class="badge badge-open">CHECKING...</span>
+      </div>
+
+      <div class="card">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="spLookupId">Student Permanent ID (e.g., KMM-2026-BCA-0001)</label>
+            <input type="text" id="spLookupId" placeholder="KMM-2026-BCA-0001" />
+          </div>
+          <div class="form-group" style="display:flex; align-items:flex-end; gap:8px;">
+            <button type="button" class="btn btn-primary" onclick="lookupStudentEligibility()">Check Leave Balance</button>
+            <button type="button" class="btn btn-success" onclick="downloadLookupStudentIdCard()">Download Live-Photo ID (PDF)</button>
+          </div>
+        </div>
+
+        <div class="stats-grid mt-20">
+          <div class="stat-box">
+            <span class="stat-label">Dept Working Days Set</span>
+            <strong id="spPlannedDays">100</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Present / Conducted</span>
+            <strong id="spPresentTotal">0 / 0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Leaves Taken So Far</span>
+            <strong id="spLeavesTaken">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Current Attendance %</span>
+            <strong id="spCurrentPct">100%</strong>
+          </div>
+        </div>
+
+        <div class="stats-grid mt-20">
+          <div class="stat-box">
+            <span class="stat-label">Safe Leaves You Can Take Now</span>
+            <strong id="spSafeLeavesNow">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Term Leave Balance (Out of 100d)</span>
+            <strong id="spRemainingTermLeaves">25</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">If You Take 1 Leave Next</span>
+            <strong id="spNextLeavePct">99% (-1%)</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Fee Payment Status</span>
+            <strong id="spFeeStatus">UNPAID</strong>
+          </div>
+        </div>
+
+        <div id="spDecisionBanner" class="result-box mt-20">
+          Enter your Student ID above to calculate how many leaves you can safely take and how much % drops if you miss the next class.
+        </div>
+      </div>
+
+      <div class="card mt-20">
+        <h3>Parent &amp; Student Shortage Notifications (&lt;75% Alerts)</h3>
+        <div id="spAlertsList" class="list-container">
+          <p class="muted">No attendance shortage alerts.</p>
+        </div>
+      </div>
+    </section>
 
     <!-- 1. LIVE FACE ATTENDANCE SECTION -->
     <section id="attendanceSection" class="panel">
@@ -79,8 +276,8 @@
 
           <hr class="divider" />
 
-          <h3>2. Live Webcam Liveness Scanner</h3>
-          <p class="muted">Blink naturally while scanning. System captures 6 frames to verify liveness and match 512-D facial descriptors.</p>
+          <h3>2. Live Webcam Liveness Scanner (Primary Attendance)</h3>
+          <p class="muted">All students must mark attendance via Live Face Scan. Manual override is locked unless live face recognition fails.</p>
           <div class="webcam-box">
             <video id="attVideo" autoplay playsinline muted></video>
             <canvas id="attCanvas" class="hidden"></canvas>
@@ -93,15 +290,18 @@
         </div>
 
         <div class="card">
-          <h3>3. Manual Override &amp; Absentee WhatsApp Alerts</h3>
+          <h3>3. Fallback Manual Entry (Unlocked Only If Live Scan Fails)</h3>
+          <div id="manualLockNotice" class="alert alert-error" style="margin-bottom:12px;">
+            LOCKED: Manual entry is disabled. Attempt Live Face Scan first—if the camera cannot recognize the student, manual fallback unlocks automatically.
+          </div>
           <div class="form-row">
             <div class="form-group">
               <label for="overrideStudentSelect">Student</label>
-              <select id="overrideStudentSelect"></select>
+              <select id="overrideStudentSelect" disabled></select>
             </div>
             <div class="form-group">
               <label for="overrideStatusSelect">Status</label>
-              <select id="overrideStatusSelect">
+              <select id="overrideStatusSelect" disabled>
                 <option value="PRESENT">PRESENT</option>
                 <option value="LATE">LATE</option>
                 <option value="OD">ON DUTY (OD)</option>
@@ -109,7 +309,9 @@
               </select>
             </div>
           </div>
-          <button class="btn btn-outline" onclick="applyManualOverride()">Apply Override</button>
+          <button type="button" id="applyOverrideBtn" class="btn btn-outline" onclick="applyManualOverride()" disabled>
+            Apply Fallback Override (Locked)
+          </button>
 
           <hr class="divider" />
           <h3>Session Absentee WhatsApp Alerts</h3>
@@ -123,17 +325,17 @@
     <!-- 2. STUDENTS & FACE ID ENROLLMENT SECTION -->
     <section id="studentsSection" class="panel hidden">
       <div class="panel-header">
-        <h2>Student Management &amp; Multi-Angle Face ID</h2>
+        <h2>Student Multi-Angle Face ID &amp; Live-Photo ID Card</h2>
       </div>
 
       <div class="grid-2">
         <div class="card">
-          <h3>Add New Student</h3>
+          <h3>Quick Student Registration (Requires Live Camera Capture Next)</h3>
           <form id="addStudentForm">
             <div class="form-row">
               <div class="form-group">
-                <label for="stuRoll">Roll Number</label>
-                <input type="text" id="stuRoll" placeholder="e.g., 202408" required />
+                <label for="stuRoll">Roll / Permanent ID</label>
+                <input type="text" id="stuRoll" placeholder="e.g., KMM-2026-BCA-0001" required />
               </div>
               <div class="form-group">
                 <label for="stuName">Student Full Name</label>
@@ -172,7 +374,7 @@
         </div>
 
         <div class="card">
-          <h3>Enroll Face Templates (Duplicate-Protected)</h3>
+          <h3>Capture Live Face &amp; Download ID Card</h3>
           <div class="form-row">
             <div class="form-group">
               <label for="enrollStudentSelect">Select Student</label>
@@ -181,7 +383,7 @@
             <div class="form-group">
               <label for="enrollAngleSelect">Capture Angle</label>
               <select id="enrollAngleSelect">
-                <option value="FRONT">FRONT (Primary)</option>
+                <option value="FRONT">FRONT (Required for ID Card)</option>
                 <option value="LEFT">LEFT Profile</option>
                 <option value="RIGHT">RIGHT Profile</option>
               </select>
@@ -192,8 +394,9 @@
             <canvas id="enrollCanvas" class="hidden"></canvas>
           </div>
           <div class="btn-row">
-            <button class="btn btn-outline" onclick="startCamera('enrollVideo')">Start Camera</button>
-            <button class="btn btn-primary" onclick="captureAndEnrollFace()">Capture &amp; Enroll Face</button>
+            <button type="button" class="btn btn-outline" onclick="startCamera('enrollVideo')">Start Camera</button>
+            <button type="button" class="btn btn-primary" onclick="captureAndEnrollFace()">Capture &amp; Enroll Live Face</button>
+            <button type="button" class="btn btn-success" onclick="downloadEnrolledStudentIdCard()">Download Live-Photo ID (PDF)</button>
           </div>
         </div>
       </div>
@@ -207,12 +410,12 @@
           <table>
             <thead>
               <tr>
-                <th>Roll No</th>
+                <th>Permanent ID</th>
                 <th>Name</th>
                 <th>Dept / Sem</th>
-                <th>Parent WhatsApp</th>
+                <th>Fee Status</th>
                 <th>Face Angles</th>
-                <th>Action</th>
+                <th>Live-Photo ID &amp; Action</th>
               </tr>
             </thead>
             <tbody id="studentsTableBody"></tbody>
@@ -363,7 +566,7 @@
     <!-- 5. REPORTS & <75% ELIGIBILITY ALERTS -->
     <section id="reportsSection" class="panel hidden">
       <div class="panel-header">
-        <h2>Attendance Eligibility Report (&lt;75% Warning)</h2>
+        <h2>Attendance Eligibility, Leave Balance &amp; Shortage Alerts (&lt;75%)</h2>
         <div class="btn-row">
           <button class="btn btn-outline" onclick="loadAttendanceReport()">Refresh Report</button>
           <button class="btn btn-primary" onclick="downloadCsvReport()">Download CSV Report</button>
@@ -375,10 +578,12 @@
           <table>
             <thead>
               <tr>
-                <th>Roll No</th>
+                <th>Permanent ID</th>
                 <th>Student Name</th>
                 <th>Attended / Total</th>
                 <th>Percentage</th>
+                <th>Safe Leaves Left</th>
+                <th>Next Leave Drop</th>
                 <th>Eligibility</th>
                 <th>Parent Alert</th>
               </tr>
@@ -387,14 +592,42 @@
           </table>
         </div>
       </div>
+
+      <div class="card mt-20">
+        <h3>Multi-Role Attendance Shortage Feed (Principal / HOD / Teacher / Parent)</h3>
+        <div id="roleShortageAlertsFeed" class="list-container">
+          <p class="muted">No &lt;75% attendance shortage alerts triggered yet.</p>
+        </div>
+      </div>
     </section>
 
-    <!-- 6. PRINCIPAL / HOD SYSTEM CONTROLS -->
+    <!-- 6. PRINCIPAL / HOD SYSTEM CONTROLS & WORKING DAYS -->
     <section id="settingsSection" class="panel hidden">
       <div class="panel-header">
         <h2>Principal &amp; HOD System Governance</h2>
       </div>
+
       <div class="card">
+        <h3>Set Department Total Working Days (e.g., 100 Days)</h3>
+        <p class="muted">Students' remaining leave allowance and next-leave percentage drop are calculated from the department working days set here.</p>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="deptConfigCode">Department Code</label>
+            <input type="text" id="deptConfigCode" value="BCA" />
+          </div>
+          <div class="form-group">
+            <label for="deptConfigDays">Total Working Days in Semester</label>
+            <input type="number" id="deptConfigDays" value="100" min="1" max="365" />
+          </div>
+          <div class="form-group" style="display:flex; align-items:flex-end;">
+            <button type="button" class="btn btn-primary btn-block" onclick="saveDeptWorkingDays()">Save Working Days</button>
+          </div>
+        </div>
+        <div id="deptWorkingDaysList" class="list-container mt-20"></div>
+      </div>
+
+      <div class="card mt-20">
+        <h3>Biometric &amp; Attendance Threshold Controls</h3>
         <p class="muted">Configure biometric matching thresholds, eye-blink anti-spoof enforcement, and minimum attendance eligibility criteria.</p>
         <div id="settingsContainer" class="settings-list"></div>
       </div>

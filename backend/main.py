@@ -1,13 +1,15 @@
 """
 Smart Campus Portal - FastAPI Application Server
-Course: MG6SECBCA300 - Software Development Lab (Phase 2)
+Course: MG6SECBCA300 - Software Development Lab (Complete 6-Role Live-Photo Integrated Edition)
 """
 
 from __future__ import annotations
 
+import base64
 import csv
 from datetime import date, datetime, timedelta, timezone
 import io
+import math
 import os
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -22,6 +24,10 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from jose import JWTError, jwt
 from pydantic import BaseModel, Field
+import qrcode
+from reportlab.lib.units import mm
+from reportlab.lib.utils import ImageReader
+from reportlab.pdfgen import canvas
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -40,8 +46,8 @@ cv_engine = FaceRecognitionEngine(similarity_threshold=0.78)
 
 app = FastAPI(
     title="Smart Campus Portal API",
-    description="AI-Powered Face Recognition Attendance & Student Management System",
-    version="1.0.0",
+    description="AI-Powered Face Recognition Attendance, Fees & Campus Management System",
+    version="2.1.0",
 )
 
 app.add_middleware(
@@ -55,7 +61,6 @@ app.add_middleware(
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    """Return human-readable validation error strings so the frontend alert always displays clearly."""
     errors = exc.errors()
     if errors:
         field = errors[0].get("loc", ["field"])[-1]
@@ -64,13 +69,123 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     return JSONResponse(status_code=422, content={"detail": "Invalid request payload."})
 
 
+def init_extension_schema(db: Session) -> None:
+    """Create non-editable ID triggers, fee tracker, department working days, ID card assets, and alerts."""
+    db.execute(
+        text(
+            """
+            CREATE TRIGGER IF NOT EXISTS prevent_student_roll_update
+            BEFORE UPDATE OF roll_no ON students
+            BEGIN
+                SELECT RAISE(ABORT, 'Unique Student ID is permanent and cannot be edited.');
+            END;
+            """
+        )
+    )
+    db.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS student_fees (
+                fee_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                student_id INTEGER UNIQUE NOT NULL,
+                fee_plan TEXT DEFAULT 'MONTHLY_5000',
+                semester_status TEXT DEFAULT 'UNPAID',
+                monthly_amount REAL DEFAULT 5000.0,
+                months_paid INTEGER DEFAULT 0,
+                total_months INTEGER DEFAULT 6,
+                current_month_status TEXT DEFAULT 'UNPAID',
+                last_paid_note TEXT DEFAULT '',
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+    )
+    db.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS department_configs (
+                dept_code TEXT PRIMARY KEY,
+                total_working_days INTEGER DEFAULT 100,
+                updated_by TEXT DEFAULT '',
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+    )
+    db.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS id_card_assets (
+                asset_key TEXT PRIMARY KEY,
+                image_base64 TEXT NOT NULL,
+                updated_by TEXT DEFAULT '',
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+    )
+    db.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS shortage_alerts (
+                alert_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                student_id INTEGER NOT NULL,
+                unique_id TEXT NOT NULL,
+                student_name TEXT NOT NULL,
+                dept_code TEXT NOT NULL,
+                attendance_pct REAL NOT NULL,
+                target_role TEXT NOT NULL,
+                message TEXT NOT NULL,
+                whatsapp_url TEXT DEFAULT '',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+    )
+
+    # Seed default BCA 100 working days
+    db.execute(
+        text(
+            """
+            INSERT OR IGNORE INTO department_configs (dept_code, total_working_days, updated_by)
+            VALUES ('BCA', 100, 'SYSTEM')
+            """
+        )
+    )
+
+    # Seed default Front Desk account
+    existing_fd = db.execute(
+        text("SELECT user_id FROM users WHERE email = 'frontdesk@kmmcollege.edu.in'")
+    ).first()
+    if not existing_fd:
+        try:
+            db.execute(
+                text(
+                    """
+                    INSERT INTO users (full_name, email, phone, password_hash, role, dept_id, assigned_hour)
+                    VALUES ('Front Desk Admission Staff', 'frontdesk@kmmcollege.edu.in', '9000000001', :pw, 'FRONT_DESK', NULL, 1)
+                    """
+                ),
+                {"pw": hash_password("desk123")},
+            )
+        except Exception:
+            db.rollback()
+    db.commit()
+
+
 @app.on_event("startup")
 def on_startup() -> None:
     init_db()
+    db_gen = get_db()
+    db = next(db_gen)
+    try:
+        init_extension_schema(db)
+    finally:
+        db.close()
 
 
 # ----------------------------------------------------------------------------
-# Password Hashing Helpers (Direct bcrypt - Python 3.12 Safe)
+# Password Hashing Helpers
 # ----------------------------------------------------------------------------
 def hash_password(plain_password: str) -> str:
     pw_bytes = plain_password.encode("utf-8")[:72]
@@ -90,10 +205,10 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 # ----------------------------------------------------------------------------
 class RegisterUserRequest(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=100)
-    email: str = Field(..., min_length=5)
+    email: str = Field(..., min_length=4)
     phone: str = Field(..., min_length=10, max_length=15)
     password: str = Field(..., min_length=4)
-    role: str = Field(..., pattern="^(PRINCIPAL|HOD|TEACHER)$")
+    role: str = Field(..., pattern="^(PRINCIPAL|HOD|TEACHER|FRONT_DESK|STUDENT|PARENT)$")
     dept_code: Optional[str] = "BCA"
     assigned_hour: Optional[int] = Field(None, ge=1, le=5)
 
@@ -112,12 +227,41 @@ class CreateCourseRequest(BaseModel):
 
 
 class CreateStudentRequest(BaseModel):
-    roll_no: str = Field(..., min_length=2, max_length=20)
+    roll_no: str = Field(..., min_length=2, max_length=30)
     full_name: str = Field(..., min_length=2, max_length=100)
     dept_code: str = "BCA"
     semester: int = Field(..., ge=1, le=8)
     parent_name: str
     parent_whatsapp: str = Field(..., min_length=10, max_length=15)
+
+
+class FrontDeskEnrollRequest(BaseModel):
+    full_name: str = Field(..., min_length=2, max_length=100)
+    department: str = Field(..., min_length=2, max_length=20)
+    semester: str = "1"
+    parent_name: str = "Parent / Guardian"
+    parent_phone: str = Field(..., min_length=10, max_length=15)
+    student_phone: str = ""
+    password: str = "Pass@123"
+    fee_plan: str = "MONTHLY_5000"
+    initial_fee_status: str = "UNPAID"
+    photo_base64: str = ""
+
+
+class FeeUpdateRequest(BaseModel):
+    student_id: int
+    action: str  # PAY_MONTH_5000 | SET_SEM_PAID | SET_SEM_UNPAID | SET_MONTH_UNPAID
+    note: str = ""
+
+
+class DeptWorkingDaysRequest(BaseModel):
+    dept_code: str
+    total_working_days: int = Field(..., ge=1, le=365)
+
+
+class IdCardAssetUploadRequest(BaseModel):
+    asset_key: str
+    image_base64: str
 
 
 class EnrollFaceRequest(BaseModel):
@@ -157,7 +301,7 @@ class SettingUpdateRequest(BaseModel):
 
 
 # ----------------------------------------------------------------------------
-# Auth & Helper Utilities
+# Auth, Eligibility & Helper Utilities
 # ----------------------------------------------------------------------------
 def create_access_token(data: dict) -> str:
     to_encode = data.copy()
@@ -208,6 +352,164 @@ def build_whatsapp_url(phone: str, message: str) -> str:
     return f"https://wa.me/{digits}?text={quote(message)}"
 
 
+def get_or_create_dept(db: Session, dept_code: str) -> int:
+    code = dept_code.upper().strip()
+    dept_id = db.execute(
+        text("SELECT dept_id FROM departments WHERE dept_code = :c"),
+        {"c": code},
+    ).scalar()
+    if not dept_id:
+        db.execute(
+            text("INSERT INTO departments (dept_code, dept_name) VALUES (:c, :n)"),
+            {"c": code, "n": f"Department of {code}"},
+        )
+        dept_id = db.execute(
+            text("SELECT dept_id FROM departments WHERE dept_code = :c"),
+            {"c": code},
+        ).scalar()
+    db.execute(
+        text(
+            """
+            INSERT OR IGNORE INTO department_configs (dept_code, total_working_days, updated_by)
+            VALUES (:c, 100, 'SYSTEM')
+            """
+        ),
+        {"c": code},
+    )
+    return int(dept_id)
+
+
+def get_dept_working_days(db: Session, dept_code: str) -> int:
+    val = db.execute(
+        text("SELECT total_working_days FROM department_configs WHERE UPPER(dept_code) = :c"),
+        {"c": dept_code.upper().strip()},
+    ).scalar()
+    return int(val) if val else 100
+
+
+def calculate_75_rule(
+    conducted_hours: int,
+    attended_hours: int,
+    planned_total_days: int = 100,
+    min_pct: float = 75.0,
+) -> dict:
+    absent_hours = max(0, conducted_hours - attended_hours)
+    threshold_ratio = min_pct / 100.0
+
+    if conducted_hours == 0:
+        live_pct = 100.0
+        next_leave_pct = round(((planned_total_days - 1) / max(1, planned_total_days)) * 100, 2)
+        next_leave_drop = round(100.0 - next_leave_pct, 2)
+        max_allowed_leaves_in_term = math.floor(planned_total_days * (1.0 - threshold_ratio))
+        return {
+            "total": 0,
+            "present": 0,
+            "absent": 0,
+            "planned_working_days": planned_total_days,
+            "max_term_leaves": max_allowed_leaves_in_term,
+            "remaining_term_leaves": max_allowed_leaves_in_term,
+            "percentage": 100.0,
+            "next_leave_pct": next_leave_pct,
+            "next_leave_drop": next_leave_drop,
+            "status": "NO_CLASSES",
+            "eligible": True,
+            "safe_leaves": max_allowed_leaves_in_term,
+            "recovery_classes": 0,
+        }
+
+    live_pct = round((attended_hours / conducted_hours) * 100, 2)
+    next_leave_pct = round((attended_hours / (conducted_hours + 1)) * 100, 2)
+    next_leave_drop = round(max(0.0, live_pct - next_leave_pct), 2)
+
+    max_term_leaves = math.floor(planned_total_days * (1.0 - threshold_ratio))
+    remaining_term_leaves = max(0, max_term_leaves - absent_hours)
+
+    if live_pct > min_pct:
+        safe_leaves_now = max(0, math.floor((attended_hours / threshold_ratio) - conducted_hours))
+        status_label = "GOOD"
+        recovery_classes = 0
+        eligible = True
+    elif live_pct == min_pct:
+        safe_leaves_now = 0
+        status_label = "BORDERLINE"
+        recovery_classes = 0
+        eligible = True
+    else:
+        safe_leaves_now = 0
+        status_label = "SHORTAGE"
+        recovery_classes = math.ceil(
+            (threshold_ratio * conducted_hours - attended_hours) / (1.0 - threshold_ratio)
+        )
+        eligible = False
+
+    return {
+        "total": conducted_hours,
+        "present": attended_hours,
+        "absent": absent_hours,
+        "planned_working_days": planned_total_days,
+        "max_term_leaves": max_term_leaves,
+        "remaining_term_leaves": remaining_term_leaves,
+        "percentage": live_pct,
+        "next_leave_pct": next_leave_pct,
+        "next_leave_drop": next_leave_drop,
+        "status": status_label,
+        "eligible": eligible,
+        "safe_leaves": safe_leaves_now,
+        "recovery_classes": recovery_classes,
+    }
+
+
+def dispatch_shortage_alerts(
+    db: Session,
+    student_id: int,
+    unique_id: str,
+    student_name: str,
+    dept_code: str,
+    parent_whatsapp: str,
+    stats: dict,
+) -> None:
+    if stats["status"] != "SHORTAGE":
+        return
+    msg = (
+        f"Attendance Shortage Alert: {student_name} ({unique_id}, {dept_code}) is at "
+        f"{stats['percentage']}% ({stats['present']}/{stats['total']} classes). "
+        f"Must attend {stats['recovery_classes']} consecutive classes to regain 75% eligibility."
+    )
+    wa_url = build_whatsapp_url(parent_whatsapp, msg) if parent_whatsapp else ""
+    for role in ("PARENT", "TEACHER", "HOD", "PRINCIPAL"):
+        db.execute(
+            text(
+                """
+                INSERT INTO shortage_alerts
+                    (student_id, unique_id, student_name, dept_code, attendance_pct, target_role, message, whatsapp_url)
+                VALUES
+                    (:sid, :uid, :sname, :dept, :pct, :role, :msg, :wa)
+                """
+            ),
+            {
+                "sid": student_id,
+                "uid": unique_id,
+                "sname": student_name,
+                "dept": dept_code,
+                "pct": stats["percentage"],
+                "role": role,
+                "msg": msg,
+                "wa": wa_url if role == "PARENT" else "",
+            },
+        )
+
+
+def decode_data_url_to_imagereader(data_url: str) -> Optional[ImageReader]:
+    if not data_url:
+        return None
+    try:
+        raw = data_url.split(",", 1)[1] if "," in data_url else data_url
+        img_bytes = base64.b64decode(raw)
+        return ImageReader(io.BytesIO(img_bytes))
+    except Exception:
+        return None
+
+
 # ----------------------------------------------------------------------------
 # System & Authentication Endpoints
 # ----------------------------------------------------------------------------
@@ -218,22 +520,7 @@ def api_health():
 
 @app.post("/api/auth/register", status_code=201)
 def register_user(req: RegisterUserRequest, db: Session = Depends(get_db)):
-    dept_id = None
-    if req.dept_code:
-        dept = db.execute(
-            text("SELECT dept_id FROM departments WHERE dept_code = :c"),
-            {"c": req.dept_code.upper()},
-        ).scalar()
-        if not dept:
-            db.execute(
-                text("INSERT INTO departments (dept_code, dept_name) VALUES (:c, :n)"),
-                {"c": req.dept_code.upper(), "n": f"Department of {req.dept_code.upper()}"},
-            )
-            dept = db.execute(
-                text("SELECT dept_id FROM departments WHERE dept_code = :c"),
-                {"c": req.dept_code.upper()},
-            ).scalar()
-        dept_id = dept
+    dept_id = get_or_create_dept(db, req.dept_code) if req.dept_code else None
 
     existing = db.execute(
         text("SELECT user_id FROM users WHERE email = :e OR phone = :p"),
@@ -266,13 +553,29 @@ def register_user(req: RegisterUserRequest, db: Session = Depends(get_db)):
 
 @app.post("/api/auth/login")
 def login_user(req: LoginRequest, db: Session = Depends(get_db)):
+    identifier = req.email.lower().strip()
     user = db.execute(
-        text("SELECT * FROM users WHERE email = :e AND is_active = 1"),
-        {"e": req.email.lower().strip()},
+        text("SELECT * FROM users WHERE LOWER(email) = :e AND is_active = 1"),
+        {"e": identifier},
     ).mappings().first()
 
     if not user or not verify_password(req.password, user["password_hash"]):
-        raise HTTPException(status_code=401, detail="Invalid email or password.")
+        raise HTTPException(status_code=401, detail="Invalid email / ID or password.")
+
+    dept_code = "BCA"
+    if user["dept_id"]:
+        dc = db.execute(
+            text("SELECT dept_code FROM departments WHERE dept_id = :did"),
+            {"did": user["dept_id"]},
+        ).scalar()
+        if dc:
+            dept_code = dc
+
+    linked_roll_no = None
+    if user["role"] == "STUDENT":
+        linked_roll_no = user["email"].upper()
+    elif user["role"] == "PARENT" and user["email"].lower().startswith("p-"):
+        linked_roll_no = user["email"][2:].upper()
 
     token = create_access_token({"sub": str(user["user_id"]), "role": user["role"]})
     return {
@@ -284,7 +587,9 @@ def login_user(req: LoginRequest, db: Session = Depends(get_db)):
             "email": user["email"],
             "role": user["role"],
             "dept_id": user["dept_id"],
+            "dept_code": dept_code,
             "assigned_hour": user["assigned_hour"],
+            "linked_roll_no": linked_roll_no,
         },
     }
 
@@ -293,6 +598,545 @@ def login_user(req: LoginRequest, db: Session = Depends(get_db)):
 def get_me(current_user: dict = Depends(get_current_user)):
     current_user.pop("password_hash", None)
     return current_user
+
+
+# ----------------------------------------------------------------------------
+# Front Desk Live-Photo Enrollment, Fee Tracker & Live-Photo ID Card PDF
+# ----------------------------------------------------------------------------
+@app.post("/api/frontdesk/enroll", status_code=201)
+def frontdesk_enroll_student(
+    req: FrontDeskEnrollRequest,
+    db: Session = Depends(get_db),
+):
+    if not req.photo_base64.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Live camera photo capture is required before enrolling.",
+        )
+
+    dept_clean = req.department.upper().strip()
+    dept_id = get_or_create_dept(db, dept_clean)
+
+    sem_digits = "".join(ch for ch in str(req.semester) if ch.isdigit())
+    sem_num = max(1, min(8, int(sem_digits) if sem_digits else 1))
+
+    year = datetime.now().year
+    prefix = f"KMM-{year}-{dept_clean}-"
+    count = db.execute(
+        text("SELECT COUNT(*) FROM students WHERE roll_no LIKE :p"),
+        {"p": f"{prefix}%"},
+    ).scalar() or 0
+    unique_id = f"{prefix}{count + 1:04d}"
+
+    db.execute(
+        text(
+            """
+            INSERT INTO students (roll_no, full_name, dept_id, semester, parent_name, parent_whatsapp)
+            VALUES (:roll, :name, :dept_id, :sem, :pname, :pwa)
+            """
+        ),
+        {
+            "roll": unique_id,
+            "name": req.full_name.strip(),
+            "dept_id": dept_id,
+            "sem": sem_num,
+            "pname": req.parent_name.strip() or f"Parent of {req.full_name.strip()}",
+            "pwa": req.parent_phone.strip(),
+        },
+    )
+
+    student_db_id = db.execute(
+        text("SELECT student_id FROM students WHERE roll_no = :r"),
+        {"r": unique_id},
+    ).scalar()
+
+    # Save Mandatory Live Student Photo Asset
+    db.execute(
+        text(
+            """
+            INSERT INTO id_card_assets (asset_key, image_base64, updated_by)
+            VALUES (:k, :img, 'FRONT_DESK_LIVE')
+            ON CONFLICT(asset_key) DO UPDATE SET
+                image_base64 = excluded.image_base64,
+                updated_at = CURRENT_TIMESTAMP
+            """
+        ),
+        {"k": f"STUDENT_PHOTO_{student_db_id}", "img": req.photo_base64},
+    )
+
+    # Also extract 512-D facial descriptor from the live admission photo so attendance works immediately
+    descriptor, err = cv_engine.enroll_face(req.photo_base64, angle_type="FRONT")
+    if not err and descriptor is not None:
+        blob, vec_hash = cv_engine.vector_to_bytes(descriptor)
+        db.execute(
+            text(
+                """
+                INSERT INTO face_templates (student_id, angle_type, feature_vector, vector_hash)
+                VALUES (:sid, 'FRONT', :vec, :vhash)
+                ON CONFLICT(student_id, angle_type) DO UPDATE SET
+                    feature_vector = excluded.feature_vector,
+                    vector_hash = excluded.vector_hash,
+                    captured_at = CURRENT_TIMESTAMP
+                """
+            ),
+            {"sid": student_db_id, "vec": blob, "vhash": vec_hash},
+        )
+
+    # Initialize Fee Record (Semester Paid/Unpaid or Monthly ₹5,000)
+    is_paid = req.initial_fee_status.upper() == "PAID"
+    sem_status = "PAID" if (req.fee_plan == "SEMESTER_FULL" and is_paid) else "UNPAID"
+    months_paid = 1 if (req.fee_plan == "MONTHLY_5000" and is_paid) else 0
+    month_status = "PAID" if is_paid else "UNPAID"
+    note = (
+        "Full Semester Paid at Admission"
+        if sem_status == "PAID"
+        else ("Month 1 Paid (₹5,000) at Admission" if months_paid == 1 else "Pending Payment")
+    )
+    db.execute(
+        text(
+            """
+            INSERT INTO student_fees
+                (student_id, fee_plan, semester_status, monthly_amount, months_paid, current_month_status, last_paid_note)
+            VALUES
+                (:sid, :plan, :sstat, 5000.0, :mpaid, :mstat, :note)
+            """
+        ),
+        {
+            "sid": student_db_id,
+            "plan": req.fee_plan,
+            "sstat": sem_status,
+            "mpaid": months_paid,
+            "mstat": month_status,
+            "note": note,
+        },
+    )
+
+    # Auto-provision Student & Parent logins
+    student_login = unique_id.lower()
+    parent_login = f"p-{unique_id.lower()}"
+    hashed_pw = hash_password(req.password)
+    try:
+        db.execute(
+            text(
+                """
+                INSERT OR IGNORE INTO users (full_name, email, phone, password_hash, role, dept_id)
+                VALUES (:name, :email, :phone, :pw, 'STUDENT', :dept_id)
+                """
+            ),
+            {
+                "name": req.full_name.strip(),
+                "email": student_login,
+                "phone": req.student_phone.strip() or f"91{count + 1:08d}",
+                "pw": hashed_pw,
+                "dept_id": dept_id,
+            },
+        )
+        db.execute(
+            text(
+                """
+                INSERT OR IGNORE INTO users (full_name, email, phone, password_hash, role, dept_id)
+                VALUES (:name, :email, :phone, :pw, 'PARENT', :dept_id)
+                """
+            ),
+            {
+                "name": f"Parent of {req.full_name.strip()}",
+                "email": parent_login,
+                "phone": req.parent_phone.strip(),
+                "pw": hashed_pw,
+                "dept_id": dept_id,
+            },
+        )
+    except Exception:
+        pass
+
+    db.commit()
+
+    return {
+        "message": "Student enrolled permanently with live camera photo.",
+        "student_id": student_db_id,
+        "unique_id": unique_id,
+        "student_username": unique_id,
+        "parent_username": f"P-{unique_id}",
+        "default_password": req.password,
+        "department": dept_clean,
+        "semester": sem_num,
+        "id_card_pdf_url": f"/api/frontdesk/id-card/{unique_id}",
+    }
+
+
+@app.post("/api/fees/update")
+def update_student_fee(
+    req: FeeUpdateRequest,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    if current_user["role"] not in ("FRONT_DESK", "PRINCIPAL", "HOD"):
+        raise HTTPException(status_code=403, detail="Only Front Desk, HOD, or Principal can update fees.")
+
+    db.execute(
+        text(
+            """
+            INSERT OR IGNORE INTO student_fees (student_id, fee_plan, semester_status, months_paid, current_month_status)
+            VALUES (:sid, 'MONTHLY_5000', 'UNPAID', 0, 'UNPAID')
+            """
+        ),
+        {"sid": req.student_id},
+    )
+
+    if req.action == "PAY_MONTH_5000":
+        cur_paid = db.execute(
+            text("SELECT months_paid FROM student_fees WHERE student_id = :sid"),
+            {"sid": req.student_id},
+        ).scalar() or 0
+        new_paid = int(cur_paid) + 1
+        note = req.note.strip() or f"Month {new_paid} Paid (₹5,000) on {date.today().isoformat()}"
+        db.execute(
+            text(
+                """
+                UPDATE student_fees
+                SET fee_plan = 'MONTHLY_5000',
+                    months_paid = :mp,
+                    current_month_status = 'PAID',
+                    semester_status = CASE WHEN :mp >= 6 THEN 'PAID' ELSE semester_status END,
+                    last_paid_note = :note,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE student_id = :sid
+                """
+            ),
+            {"mp": new_paid, "note": note, "sid": req.student_id},
+        )
+    elif req.action == "SET_SEM_PAID":
+        note = req.note.strip() or f"Full Semester Fee PAID on {date.today().isoformat()}"
+        db.execute(
+            text(
+                """
+                UPDATE student_fees
+                SET fee_plan = 'SEMESTER_FULL',
+                    semester_status = 'PAID',
+                    current_month_status = 'PAID',
+                    last_paid_note = :note,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE student_id = :sid
+                """
+            ),
+            {"note": note, "sid": req.student_id},
+        )
+    elif req.action == "SET_MONTH_UNPAID":
+        db.execute(
+            text(
+                """
+                UPDATE student_fees
+                SET current_month_status = 'UNPAID',
+                    last_paid_note = 'Current Month ₹5,000 Pending',
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE student_id = :sid
+                """
+            ),
+            {"sid": req.student_id},
+        )
+    else:
+        db.execute(
+            text(
+                """
+                UPDATE student_fees
+                SET semester_status = 'UNPAID',
+                    current_month_status = 'UNPAID',
+                    last_paid_note = 'Semester Fee Unpaid',
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE student_id = :sid
+                """
+            ),
+            {"sid": req.student_id},
+        )
+
+    db.commit()
+    return {"message": "Fee status updated successfully."}
+
+
+@app.get("/api/fees/list")
+def list_all_fees(
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    rows = db.execute(
+        text(
+            """
+            SELECT s.student_id, s.roll_no, s.full_name, s.semester, d.dept_code,
+                   COALESCE(f.fee_plan, 'MONTHLY_5000') AS fee_plan,
+                   COALESCE(f.semester_status, 'UNPAID') AS semester_status,
+                   COALESCE(f.monthly_amount, 5000.0) AS monthly_amount,
+                   COALESCE(f.months_paid, 0) AS months_paid,
+                   COALESCE(f.current_month_status, 'UNPAID') AS current_month_status,
+                   COALESCE(f.last_paid_note, 'No payments recorded') AS last_paid_note
+            FROM students s
+            JOIN departments d ON s.dept_id = d.dept_id
+            LEFT JOIN student_fees f ON s.student_id = f.student_id
+            WHERE s.is_active = 1
+            ORDER BY s.roll_no ASC
+            """
+        )
+    ).mappings().all()
+    return [dict(r) for r in rows]
+
+
+@app.post("/api/id-card/assets")
+def upload_id_card_asset(
+    req: IdCardAssetUploadRequest,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    db.execute(
+        text(
+            """
+            INSERT INTO id_card_assets (asset_key, image_base64, updated_by)
+            VALUES (:k, :img, :by)
+            ON CONFLICT(asset_key) DO UPDATE SET
+                image_base64 = excluded.image_base64,
+                updated_by = excluded.updated_by,
+                updated_at = CURRENT_TIMESTAMP
+            """
+        ),
+        {
+            "k": req.asset_key.upper().strip(),
+            "img": req.image_base64,
+            "by": current_user["full_name"],
+        },
+    )
+    db.commit()
+    return {"message": f"Uploaded {req.asset_key} design asset successfully."}
+
+
+@app.get("/api/frontdesk/id-card/{student_identifier}")
+def download_student_id_card_pdf(student_identifier: str, db: Session = Depends(get_db)):
+    ident = student_identifier.strip()
+    if ident.isdigit():
+        student = db.execute(
+            text(
+                """
+                SELECT s.*, d.dept_code
+                FROM students s
+                JOIN departments d ON s.dept_id = d.dept_id
+                WHERE s.student_id = :sid
+                """
+            ),
+            {"sid": int(ident)},
+        ).mappings().first()
+    else:
+        student = db.execute(
+            text(
+                """
+                SELECT s.*, d.dept_code
+                FROM students s
+                JOIN departments d ON s.dept_id = d.dept_id
+                WHERE UPPER(s.roll_no) = :uid
+                """
+            ),
+            {"uid": ident.upper()},
+        ).mappings().first()
+
+    if not student:
+        raise HTTPException(status_code=404, detail="Student not found.")
+
+    assets_rows = db.execute(text("SELECT asset_key, image_base64 FROM id_card_assets")).mappings().all()
+    assets = {r["asset_key"]: r["image_base64"] for r in assets_rows}
+
+    logo_img = decode_data_url_to_imagereader(assets.get("COLLEGE_LOGO", ""))
+    photo_img = decode_data_url_to_imagereader(assets.get(f"STUDENT_PHOTO_{student['student_id']}", ""))
+    sign_img = decode_data_url_to_imagereader(
+        assets.get("PRINCIPAL_SIGN", "") or assets.get("HOD_SIGN", "")
+    )
+
+    if not photo_img:
+        raise HTTPException(
+            status_code=400,
+            detail="Live camera photo not captured yet. Capture live face photo first to generate ID card.",
+        )
+
+    # Standard CR80 Horizontal ID Card (85.6mm x 54mm)
+    card_w, card_h = 85.6 * mm, 54 * mm
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=(card_w, card_h))
+
+    c.setFillColorRGB(0.06, 0.11, 0.22)
+    c.rect(0, card_h - 13 * mm, card_w, 13 * mm, fill=1, stroke=0)
+
+    text_left = 4 * mm
+    if logo_img:
+        c.drawImage(logo_img, 3 * mm, card_h - 11.5 * mm, width=9 * mm, height=9 * mm, mask="auto")
+        text_left = 14 * mm
+
+    c.setFillColorRGB(1, 1, 1)
+    c.setFont("Helvetica-Bold", 8)
+    c.drawString(text_left, card_h - 6 * mm, "KMM COLLEGE OF ARTS & SCIENCE")
+    c.setFont("Helvetica", 6)
+    c.drawString(text_left, card_h - 10.2 * mm, "OFFICIAL STUDENT IDENTITY CARD")
+
+    # Mandatory Live Student Photo on Left
+    photo_x, photo_y, photo_w, photo_h = 4 * mm, 13 * mm, 18 * mm, 22 * mm
+    c.drawImage(photo_img, photo_x, photo_y, width=photo_w, height=photo_h, mask="auto")
+
+    # Center Details
+    details_x = 24.5 * mm
+    c.setFillColorRGB(0.05, 0.05, 0.05)
+    c.setFont("Helvetica-Bold", 8.5)
+    c.drawString(details_x, card_h - 18.5 * mm, student["full_name"].upper()[:24])
+
+    c.setFont("Helvetica-Bold", 7)
+    c.setFillColorRGB(0.02, 0.45, 0.75)
+    c.drawString(details_x, card_h - 23 * mm, f"ID: {student['roll_no']}")
+
+    c.setFillColorRGB(0.2, 0.2, 0.2)
+    c.setFont("Helvetica", 6.5)
+    c.drawString(details_x, card_h - 27.5 * mm, f"Dept: {student['dept_code']} | Sem {student['semester']}")
+    c.drawString(details_x, card_h - 31.5 * mm, f"Guardian: {student['parent_name'][:20]}")
+    c.drawString(details_x, card_h - 35.5 * mm, f"Contact: {student['parent_whatsapp']}")
+
+    if sign_img:
+        c.drawImage(sign_img, 24.5 * mm, 6 * mm, width=16 * mm, height=6 * mm, mask="auto")
+    c.setFont("Helvetica", 5)
+    c.setFillColorRGB(0.35, 0.35, 0.35)
+    c.drawString(24.5 * mm, 5.2 * mm, "Principal / HOD Auth.")
+
+    # QR Code on Right
+    qr = qrcode.make(f"SMARTCAMPUS|{student['roll_no']}|{student['dept_code']}")
+    qr_buf = io.BytesIO()
+    qr.save(qr_buf, format="PNG")
+    qr_buf.seek(0)
+    c.drawImage(ImageReader(qr_buf), card_w - 20 * mm, 7 * mm, width=16 * mm, height=16 * mm)
+
+    c.setFillColorRGB(0.02, 0.45, 0.75)
+    c.rect(0, 0, card_w, 4.2 * mm, fill=1, stroke=0)
+    c.setFillColorRGB(1, 1, 1)
+    c.setFont("Helvetica", 5.2)
+    c.drawCentredString(card_w / 2, 1.4 * mm, "Live-Photo Verified Permanent ID • Smart Campus Portal")
+
+    c.showPage()
+    c.save()
+    buf.seek(0)
+
+    return StreamingResponse(
+        buf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename={student['roll_no']}_ID_Card.pdf"},
+    )
+
+
+# ----------------------------------------------------------------------------
+# Department Working Days & Student Predictive Leave Calculator
+# ----------------------------------------------------------------------------
+@app.get("/api/department/working-days")
+def list_department_working_days(db: Session = Depends(get_db)):
+    rows = db.execute(
+        text(
+            """
+            SELECT d.dept_code, d.dept_name, COALESCE(dc.total_working_days, 100) AS total_working_days,
+                   COALESCE(dc.updated_by, 'SYSTEM') AS updated_by
+            FROM departments d
+            LEFT JOIN department_configs dc ON UPPER(d.dept_code) = UPPER(dc.dept_code)
+            ORDER BY d.dept_code ASC
+            """
+        )
+    ).mappings().all()
+    return [dict(r) for r in rows]
+
+
+@app.post("/api/department/working-days")
+def set_department_working_days(
+    req: DeptWorkingDaysRequest,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    if current_user["role"] not in ("PRINCIPAL", "HOD"):
+        raise HTTPException(status_code=403, detail="Only Principal or HOD can set department working days.")
+    code = req.dept_code.upper().strip()
+    get_or_create_dept(db, code)
+    db.execute(
+        text(
+            """
+            INSERT INTO department_configs (dept_code, total_working_days, updated_by, updated_at)
+            VALUES (:c, :days, :by, CURRENT_TIMESTAMP)
+            ON CONFLICT(dept_code) DO UPDATE SET
+                total_working_days = excluded.total_working_days,
+                updated_by = excluded.updated_by,
+                updated_at = CURRENT_TIMESTAMP
+            """
+        ),
+        {"c": code, "days": req.total_working_days, "by": current_user["full_name"]},
+    )
+    db.commit()
+    return {
+        "message": f"Set {code} total working days to {req.total_working_days}.",
+        "dept_code": code,
+        "total_working_days": req.total_working_days,
+    }
+
+
+@app.get("/api/student/{unique_id}/eligibility")
+def get_student_75_eligibility(unique_id: str, db: Session = Depends(get_db)):
+    min_pct = float(get_setting(db, "min_attendance_percentage", "75.0"))
+    row = db.execute(
+        text(
+            """
+            SELECT st.student_id, st.roll_no, st.full_name, st.semester, d.dept_code,
+                   COUNT(ar.record_id) AS total_hours,
+                   SUM(CASE WHEN ar.status IN ('PRESENT', 'LATE', 'OD') THEN 1 ELSE 0 END) AS attended_hours,
+                   COALESCE(f.fee_plan, 'MONTHLY_5000') AS fee_plan,
+                   COALESCE(f.semester_status, 'UNPAID') AS semester_status,
+                   COALESCE(f.months_paid, 0) AS months_paid,
+                   COALESCE(f.current_month_status, 'UNPAID') AS current_month_status,
+                   COALESCE(f.last_paid_note, 'Pending') AS last_paid_note
+            FROM students st
+            JOIN departments d ON st.dept_id = d.dept_id
+            LEFT JOIN attendance_records ar ON st.student_id = ar.student_id
+            LEFT JOIN student_fees f ON st.student_id = f.student_id
+            WHERE UPPER(st.roll_no) = :uid AND st.is_active = 1
+            GROUP BY st.student_id
+            """
+        ),
+        {"uid": unique_id.upper().strip()},
+    ).mappings().first()
+
+    if not row:
+        raise HTTPException(status_code=404, detail="Student not found.")
+
+    planned_days = get_dept_working_days(db, row["dept_code"])
+    stats = calculate_75_rule(
+        int(row["total_hours"] or 0),
+        int(row["attended_hours"] or 0),
+        planned_days,
+        min_pct,
+    )
+    return {
+        "student_id": row["student_id"],
+        "unique_id": row["roll_no"],
+        "full_name": row["full_name"],
+        "department": row["dept_code"],
+        "semester": row["semester"],
+        "eligibility": stats,
+        "fees": {
+            "fee_plan": row["fee_plan"],
+            "semester_status": row["semester_status"],
+            "months_paid": row["months_paid"],
+            "current_month_status": row["current_month_status"],
+            "last_paid_note": row["last_paid_note"],
+        },
+    }
+
+
+@app.get("/api/alerts/{role}")
+def get_role_shortage_alerts(role: str, db: Session = Depends(get_db)):
+    rows = db.execute(
+        text(
+            """
+            SELECT * FROM shortage_alerts
+            WHERE UPPER(target_role) = :r
+            ORDER BY alert_id DESC
+            LIMIT 30
+            """
+        ),
+        {"r": role.upper().strip()},
+    ).mappings().all()
+    return {"role": role.upper().strip(), "alerts": [dict(r) for r in rows]}
 
 
 # ----------------------------------------------------------------------------
@@ -341,12 +1185,7 @@ def create_course(
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
-    dept_id = db.execute(
-        text("SELECT dept_id FROM departments WHERE dept_code = :c"),
-        {"c": req.dept_code.upper()},
-    ).scalar()
-    if not dept_id:
-        raise HTTPException(status_code=404, detail="Department not found.")
+    dept_id = get_or_create_dept(db, req.dept_code)
 
     teacher_id = req.teacher_id or current_user["user_id"]
     try:
@@ -400,12 +1239,7 @@ def create_student(
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
-    dept_id = db.execute(
-        text("SELECT dept_id FROM departments WHERE dept_code = :c"),
-        {"c": req.dept_code.upper()},
-    ).scalar()
-    if not dept_id:
-        raise HTTPException(status_code=404, detail="Department not found.")
+    dept_id = get_or_create_dept(db, req.dept_code)
 
     dup = db.execute(
         text("SELECT student_id FROM students WHERE roll_no = :r"),
@@ -435,6 +1269,16 @@ def create_student(
         text("SELECT student_id FROM students WHERE roll_no = :r"),
         {"r": req.roll_no.upper().strip()},
     ).scalar()
+    db.execute(
+        text(
+            """
+            INSERT OR IGNORE INTO student_fees (student_id, fee_plan, semester_status, months_paid, current_month_status)
+            VALUES (:sid, 'MONTHLY_5000', 'UNPAID', 0, 'UNPAID')
+            """
+        ),
+        {"sid": new_id},
+    )
+    db.commit()
     return {"message": "Student profile created.", "student_id": new_id}
 
 
@@ -447,10 +1291,14 @@ def list_students(
 ):
     query = """
         SELECT s.*, d.dept_code,
-               COUNT(ft.template_id) AS enrolled_angles
+               COUNT(ft.template_id) AS enrolled_angles,
+               COALESCE(f.semester_status, 'UNPAID') AS semester_status,
+               COALESCE(f.current_month_status, 'UNPAID') AS current_month_status,
+               COALESCE(f.months_paid, 0) AS months_paid
         FROM students s
         JOIN departments d ON s.dept_id = d.dept_id
         LEFT JOIN face_templates ft ON s.student_id = ft.student_id
+        LEFT JOIN student_fees f ON s.student_id = f.student_id
         WHERE s.is_active = 1
     """
     params: Dict[str, object] = {}
@@ -549,14 +1397,28 @@ def enroll_student_face(
             "vhash": vec_hash,
         },
     )
+
+    if req.angle_type.upper() == "FRONT":
+        db.execute(
+            text(
+                """
+                INSERT INTO id_card_assets (asset_key, image_base64, updated_by)
+                VALUES (:k, :img, 'FACE_ENROLL_LIVE')
+                ON CONFLICT(asset_key) DO UPDATE SET image_base64 = excluded.image_base64, updated_at = CURRENT_TIMESTAMP
+                """
+            ),
+            {"k": f"STUDENT_PHOTO_{req.student_id}", "img": req.image_base64},
+        )
+
     db.commit()
 
     return {
-        "message": f"{req.angle_type} face template enrolled for {student['full_name']}.",
+        "message": f"{req.angle_type} live face template enrolled for {student['full_name']}.",
         "student_id": student["student_id"],
         "roll_no": student["roll_no"],
         "full_name": student["full_name"],
         "angle_type": req.angle_type.upper(),
+        "id_card_pdf_url": f"/api/frontdesk/id-card/{student['roll_no']}",
     }
 
 
@@ -770,9 +1632,10 @@ def close_attendance_session(
     session = db.execute(
         text(
             """
-            SELECT s.*, c.dept_id, c.semester, c.course_name, c.course_code
+            SELECT s.*, c.dept_id, c.semester, c.course_name, c.course_code, d.dept_code
             FROM attendance_sessions s
             JOIN courses c ON s.course_id = c.course_id
+            JOIN departments d ON c.dept_id = d.dept_id
             WHERE s.session_id = :sid
             """
         ),
@@ -824,6 +1687,8 @@ def close_attendance_session(
         {"sid": session_id},
     ).mappings().all()
 
+    min_pct = float(get_setting(db, "min_attendance_percentage", "75.0"))
+    planned_days = get_dept_working_days(db, session["dept_code"])
     alerts = []
     for ab in absentees:
         msg = (
@@ -840,6 +1705,35 @@ def close_attendance_session(
                 "whatsapp_url": build_whatsapp_url(ab["parent_whatsapp"], msg),
             }
         )
+
+        totals = db.execute(
+            text(
+                """
+                SELECT COUNT(record_id) AS total_hours,
+                       SUM(CASE WHEN status IN ('PRESENT', 'LATE', 'OD') THEN 1 ELSE 0 END) AS attended_hours
+                FROM attendance_records
+                WHERE student_id = :sid
+                """
+            ),
+            {"sid": ab["student_id"]},
+        ).mappings().first()
+        stats = calculate_75_rule(
+            int(totals["total_hours"] or 0),
+            int(totals["attended_hours"] or 0),
+            planned_days,
+            min_pct,
+        )
+        dispatch_shortage_alerts(
+            db,
+            ab["student_id"],
+            ab["roll_no"],
+            ab["full_name"],
+            session["dept_code"],
+            ab["parent_whatsapp"],
+            stats,
+        )
+
+    db.commit()
 
     return {
         "message": "Session closed. Unscanned students marked ABSENT.",
@@ -937,10 +1831,11 @@ def attendance_summary_report(
 ):
     min_pct = float(get_setting(db, "min_attendance_percentage", "75.0"))
     query = """
-        SELECT st.student_id, st.roll_no, st.full_name, st.parent_whatsapp,
+        SELECT st.student_id, st.roll_no, st.full_name, st.parent_whatsapp, d.dept_code,
                COUNT(ar.record_id) AS total_hours,
                SUM(CASE WHEN ar.status IN ('PRESENT', 'LATE', 'OD') THEN 1 ELSE 0 END) AS attended_hours
         FROM students st
+        JOIN departments d ON st.dept_id = d.dept_id
         LEFT JOIN attendance_records ar ON st.student_id = ar.student_id
         WHERE st.is_active = 1
     """
@@ -955,13 +1850,13 @@ def attendance_summary_report(
     for r in rows:
         total = int(r["total_hours"] or 0)
         attended = int(r["attended_hours"] or 0)
-        pct = round((attended / total) * 100, 2) if total > 0 else 100.0
-        eligible = pct >= min_pct
+        planned_days = get_dept_working_days(db, r["dept_code"])
+        stats = calculate_75_rule(total, attended, planned_days, min_pct)
         alert_url = None
-        if not eligible:
+        if not stats["eligible"]:
             msg = (
                 f"Attendance Shortage Warning: {r['full_name']} ({r['roll_no']}) "
-                f"currently has {pct}% attendance (minimum required: {min_pct}%)."
+                f"currently has {stats['percentage']}% attendance (minimum required: {min_pct}%)."
             )
             alert_url = build_whatsapp_url(r["parent_whatsapp"], msg)
 
@@ -970,10 +1865,18 @@ def attendance_summary_report(
                 "student_id": r["student_id"],
                 "roll_no": r["roll_no"],
                 "full_name": r["full_name"],
+                "dept_code": r["dept_code"],
                 "total_hours": total,
                 "attended_hours": attended,
-                "percentage": pct,
-                "below_threshold": not eligible,
+                "absent_hours": stats["absent"],
+                "planned_working_days": planned_days,
+                "remaining_term_leaves": stats["remaining_term_leaves"],
+                "safe_leaves": stats["safe_leaves"],
+                "next_leave_pct": stats["next_leave_pct"],
+                "next_leave_drop": stats["next_leave_drop"],
+                "recovery_classes": stats["recovery_classes"],
+                "percentage": stats["percentage"],
+                "below_threshold": not stats["eligible"],
                 "whatsapp_alert_url": alert_url,
             }
         )

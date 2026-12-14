@@ -11,7 +11,7 @@
     <div class="auth-header">
       <a href="/" class="back-link">&larr; Back to Home</a>
       <h1>Smart Campus Portal</h1>
-      <p>Sign in or create a faculty / administrative account</p>
+      <p>Sign in with Email or Permanent Student/Parent ID (e.g., KMM-2026-BCA-0001)</p>
     </div>
 
     <div class="auth-tabs">
@@ -24,8 +24,8 @@
     <!-- Login Form -->
     <form id="loginForm" class="auth-form">
       <div class="form-group">
-        <label for="loginEmail">Email Address</label>
-        <input type="email" id="loginEmail" placeholder="faculty@kmmcollege.edu.in" required />
+        <label for="loginEmail">Email or Permanent Student / Parent ID</label>
+        <input type="text" id="loginEmail" placeholder="e.g., faculty@kmmcollege.edu.in or KMM-2026-BCA-0001" required />
       </div>
       <div class="form-group">
         <label for="loginPassword">Password</label>
@@ -42,8 +42,8 @@
       </div>
       <div class="form-row">
         <div class="form-group">
-          <label for="regEmail">Email</label>
-          <input type="email" id="regEmail" placeholder="anjali@college.edu" required />
+          <label for="regEmail">Email / Login ID</label>
+          <input type="text" id="regEmail" placeholder="anjali@college.edu" required />
         </div>
         <div class="form-group">
           <label for="regPhone">Phone Number</label>
@@ -57,6 +57,9 @@
             <option value="TEACHER">Teacher (Hour-Wise)</option>
             <option value="HOD">Head of Department (HOD)</option>
             <option value="PRINCIPAL">Principal</option>
+            <option value="FRONT_DESK">Front Desk (Admissions &amp; Fees)</option>
+            <option value="STUDENT">Student</option>
+            <option value="PARENT">Parent / Guardian</option>
           </select>
         </div>
         <div class="form-group">
