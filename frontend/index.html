@@ -1,88 +1,658 @@
-<!-- STUDENT ATTENDANCE & LEAVE ELIGIBILITY WIDGET BOX -->
-<div id="leaveEligibilityBox" style="background:#0f172a; border:2px solid #334155; border-radius:14px; padding:20px; color:#f8fafc; max-width:720px; margin:16px 0; font-family:system-ui,sans-serif;">
-  <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #334155; padding-bottom:12px; margin-bottom:16px;">
-    <h3 style="margin:0; font-size:18px;">📊 Exam Eligibility & Leave Calculator (75% Rule)</h3>
-    <span id="statusBadge" style="padding:5px 12px; border-radius:20px; font-weight:700; font-size:13px;">CHECKING...</span>
-  </div>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Campus OS — AI Biometric & Academic Portal</title>
+<style>
+:root{--bg:#f1f5f9;--surf:#fff;--sb:#0f172a;--sb2:#1e293b;--pri:#2563eb;--pri2:#1d4ed8;--priL:#eff6ff;--txt:#0f172a;--mut:#64748b;--bdr:#e2e8f0;--ok:#16a34a;--okL:#dcfce7;--err:#dc2626;--errL:#fee2e2;--wrn:#d97706;--wrnL:#fef3c7}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',system-ui,sans-serif}
+body{background:var(--bg);color:var(--txt);min-height:100vh}
+.gate{min-height:100vh;background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 100%);display:flex;flex-direction:column;justify-content:center;align-items:center;padding:28px 16px;color:#fff}
+.pill{background:rgba(56,189,248,.18);color:#7dd3fc;border:1px solid rgba(56,189,248,.35);padding:5px 15px;border-radius:99px;font-size:.78rem;font-weight:700;margin-bottom:10px}
+.gate h1{font-size:2.1rem;font-weight:800;margin-bottom:6px;text-align:center}
+.gate p.sub{color:#cbd5e1;margin-bottom:28px;text-align:center;font-size:.95rem}
+.rgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;max-width:980px;width:100%}
+.rcard{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);border-radius:15px;padding:24px 16px;text-align:center;cursor:pointer}
+.rcard:hover{background:#fff;color:var(--txt)}
+.rcard:hover p{color:var(--mut)}
+.ricon{width:48px;height:48px;border-radius:12px;margin:0 auto 12px;background:var(--pri);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.1rem}
+.rcard h3{font-size:1.05rem;margin-bottom:5px}
+.rcard p{font-size:.8rem;color:#cbd5e1;line-height:1.4}
+.login{min-height:100vh;display:none;align-items:center;justify-content:center;padding:20px}
+.lbox{max-width:420px;width:100%;background:var(--surf);border-radius:16px;border:1px solid var(--bdr);box-shadow:0 10px 25px rgba(0,0,0,.07);overflow:hidden}
+.lhead{background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;padding:22px 26px}
+.lbody{padding:22px 26px}
+.back{background:none;border:none;color:var(--pri);font-weight:700;cursor:pointer;margin-bottom:12px}
+.dhint{background:var(--priL);border:1px dashed #93c5fd;border-radius:9px;padding:8px 12px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;font-size:.79rem;color:var(--pri2)}
+.shell{display:none;min-height:100vh}
+.sb{width:245px;background:var(--sb);color:#f8fafc;display:flex;flex-direction:column;position:fixed;top:0;bottom:0;left:0;padding:18px 12px;z-index:40}
+.sb-top{display:flex;align-items:center;gap:10px;padding:4px 8px 14px;border-bottom:1px solid rgba(255,255,255,.1);margin-bottom:14px}
+.sb-logo{width:35px;height:35px;border-radius:8px;background:var(--pri);display:flex;align-items:center;justify-content:center;font-weight:800}
+.sb-nav{flex:1;display:flex;flex-direction:column;gap:5px}
+.sbbtn{width:100%;text-align:left;background:transparent;border:none;color:#cbd5e1;padding:10px 12px;border-radius:8px;font-size:.87rem;font-weight:600;cursor:pointer}
+.sbbtn:hover{background:var(--sb2);color:#fff}
+.sbbtn.active{background:var(--pri);color:#fff}
+.logout{width:100%;background:rgba(239,68,68,.15);color:#fca5a5;border:1px solid rgba(239,68,68,.3);padding:9px;border-radius:8px;font-weight:700;cursor:pointer}
+.logout:hover{background:#dc2626;color:#fff}
+.main{margin-left:245px;flex:1;display:flex;flex-direction:column}
+.topbar{background:var(--surf);border-bottom:1px solid var(--bdr);padding:13px 24px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:30}
+.pad{padding:20px 24px;max-width:1240px;width:100%}
+.sv{display:none}.sv.active{display:block}
+.card{background:var(--surf);border:1px solid var(--bdr);border-radius:13px;padding:18px 20px;margin-bottom:18px}
+.chead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding-bottom:11px;margin-bottom:14px;border-bottom:1px solid var(--bdr)}
+.chead h2{font-size:1.02rem;font-weight:700}
+.kgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.kpi{background:var(--surf);border:1px solid var(--bdr);border-radius:12px;padding:15px;border-left:4px solid var(--pri)}
+.kpi.g{border-left-color:var(--ok)}.kpi.a{border-left-color:var(--wrn)}.kpi.r{border-left-color:var(--err)}
+.kval{font-size:1.6rem;font-weight:800}.klbl{font-size:.79rem;color:var(--mut);font-weight:600}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.fg{margin-bottom:11px}
+label{display:block;font-size:.79rem;font-weight:700;color:#334155;margin-bottom:4px}
+input,select,textarea{width:100%;padding:8px 11px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:.88rem;background:#fff}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--pri)}
+input[readonly]{background:#f8fafc;color:var(--pri2);font-weight:700}
+.btn{background:var(--pri);color:#fff;border:none;padding:8px 14px;border-radius:8px;font-weight:700;font-size:.84rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.btn:hover{background:var(--pri2)}
+.bg{background:var(--ok)}.ba{background:var(--wrn)}.bp{background:#6d28d9}
+.bo{background:#fff;color:var(--pri);border:1.5px solid #bfdbfe}
+.bsm{padding:5px 10px;font-size:.77rem}
+.twrap{width:100%;overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:520px}
+th,td{padding:9px 11px;border-bottom:1px solid var(--bdr);text-align:left;font-size:.86rem}
+th{background:#f8fafc;font-size:.74rem;text-transform:uppercase;color:#475569}
+.badge{padding:3px 8px;border-radius:99px;font-size:.73rem;font-weight:700;display:inline-block}
+.b-g{background:var(--okL);color:var(--ok)}.b-r{background:var(--errL);color:var(--err)}.b-a{background:var(--wrnL);color:var(--wrn)}.b-b{background:var(--priL);color:var(--pri)}
+.ptrack{width:85px;height:6px;background:#e2e8f0;border-radius:99px;overflow:hidden;display:inline-block;vertical-align:middle;margin-right:6px}
+.pfill{height:100%;background:var(--ok)}
+.cam{background:#090d16;height:225px;border-radius:11px;overflow:hidden;position:relative;margin-bottom:11px;border:2px solid #1e293b;display:flex;align-items:center;justify-content:center}
+video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.oval{position:absolute;width:135px;height:165px;border:2px dashed #38bdf8;border-radius:50%;pointer-events:none}
+.hud{position:absolute;bottom:9px;left:9px;right:9px;background:rgba(15,23,42,.92);color:#fff;padding:6px 10px;border-radius:8px;font-size:.8rem;font-weight:700;text-align:center}
+.av-lg{width:70px;height:70px;border-radius:50%;object-fit:cover;border:3px solid var(--pri)}
+.av-sm{width:32px;height:32px;border-radius:50%;object-fit:cover;border:1px solid #cbd5e1;vertical-align:middle;margin-right:7px}
+.pie-box{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.leg-item{display:flex;align-items:center;gap:8px;font-size:.84rem;margin-bottom:6px;font-weight:600}
+.dot{width:12px;height:12px;border-radius:3px;display:inline-block}
+.chat{background:#f8fafc;border:1px solid var(--bdr);border-radius:9px;padding:12px;height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.bub{padding:9px 13px;border-radius:10px;max-width:85%;font-size:.88rem;line-height:1.45}
+.bub.u{background:var(--pri);color:#fff;align-self:flex-end}
+.bub.a{background:#fff;border:1px solid var(--bdr);align-self:flex-start}
+.toast{position:fixed;bottom:18px;right:18px;background:#0f172a;color:#fff;padding:12px 15px;border-radius:10px;border-left:4px solid #22c55e;box-shadow:0 10px 25px rgba(0,0,0,.25);max-width:330px;z-index:999;display:none}
+@media(max-width:900px){.rgrid{grid-template-columns:repeat(2,1fr)}.sb{width:100%;position:static;flex-direction:row;flex-wrap:wrap;align-items:center}.sb-nav{flex-direction:row;flex-wrap:wrap}.sbbtn{width:auto}.main{margin-left:0}.kgrid,.g2,.g3,.g4{grid-template-columns:1fr}}
+@media print{.sb,.no-print,.toast{display:none!important}.main{margin-left:0}}
+</style>
+</head>
+<body>
 
-  <!-- 4 Exact Counter Boxes -->
-  <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; text-align:center; margin-bottom:16px;">
-    <div style="background:#1e293b; padding:12px; border-radius:10px;">
-      <div style="font-size:12px; color:#94a3b8;">Total Classes</div>
-      <div id="boxTotal" style="font-size:24px; font-weight:800; color:#e2e8f0;">0</div>
-    </div>
-    <div style="background:#1e293b; padding:12px; border-radius:10px;">
-      <div style="font-size:12px; color:#94a3b8;">Present</div>
-      <div id="boxPresent" style="font-size:24px; font-weight:800; color:#38bdf8;">0</div>
-    </div>
-    <div style="background:#1e293b; padding:12px; border-radius:10px;">
-      <div style="font-size:12px; color:#94a3b8;">Leaves Taken</div>
-      <div id="boxAbsent" style="font-size:24px; font-weight:800; color:#f87171;">0</div>
-    </div>
-    <div style="background:#1e293b; padding:12px; border-radius:10px;">
-      <div style="font-size:12px; color:#94a3b8;">Attendance %</div>
-      <div id="boxPercent" style="font-size:24px; font-weight:800; color:#fbbf24;">0%</div>
-    </div>
-  </div>
+<div id="toast" class="toast">
+  <div style="font-size:.7rem;color:#4ade80;font-weight:800">SYSTEM UPDATE</div>
+  <div id="toast-t" style="font-weight:700;margin:2px 0"></div>
+  <div id="toast-m" style="font-size:.8rem;color:#cbd5e1"></div>
+</div>
 
-  <!-- Exact Leave Decision Box -->
-  <div id="decisionBanner" style="padding:14px 16px; border-radius:10px; font-size:15px; line-height:1.5; font-weight:600;">
+<!-- 1. ROLE GATE -->
+<div id="screen-gate" class="gate">
+  <div class="pill" id="brand-pill">Smart Campus OS &bull; Academic & Biometric Platform</div>
+  <h1 id="brand-title">Select Your Workspace Role</h1>
+  <p class="sub">512-D AI Biometric Attendance, Batch Analytics & Instant WhatsApp Parent Alerts</p>
+  <div class="rgrid">
+    <div class="rcard" onclick="openRoleLogin('principal')"><div class="ricon">PR</div><h3>Principal</h3><p>Institution settings, faculty accounts & leave approvals</p></div>
+    <div class="rcard" onclick="openRoleLogin('hod')"><div class="ricon">HD</div><h3>HOD</h3><p>Semester attendance analytics, pie charts & timetable</p></div>
+    <div class="rcard" onclick="openRoleLogin('teacher')"><div class="ricon">TR</div><h3>Teacher</h3><p>Auto-step enrollment, live/manual attendance & WhatsApp alerts</p></div>
+    <div class="rcard" onclick="openRoleLogin('student')"><div class="ricon">ST</div><h3>Student</h3><p>Personal attendance %, internal marks & AI Tutor</p></div>
   </div>
 </div>
 
+<!-- 2. LOGIN -->
+<div id="screen-login" class="login">
+  <div class="lbox">
+    <div class="lhead"><h2 id="l-title">Sign In</h2><p id="l-sub" style="font-size:.83rem;color:#cbd5e1">Enter credentials</p></div>
+    <div class="lbody">
+      <button class="back" onclick="goHomeGate()">&larr; Change Role</button>
+      <div class="dhint"><span id="l-demo">Demo Login</span><button type="button" class="btn bsm bo" onclick="fillDemoCredentials()">Auto-Fill</button></div>
+      <div id="f-staff">
+        <div class="fg" id="f-hod-dept" style="display:none"><label>Department</label><input id="in-hod-dept" list="depts" value="BCA"></div>
+        <div class="fg"><label>Username</label><input id="in-user" placeholder="Username"></div>
+        <div class="fg"><label>Password</label><input id="in-pass" type="password" placeholder="Password"></div>
+      </div>
+      <div id="f-student" style="display:none">
+        <div class="fg"><label>Student Roll Number</label><input id="in-sroll" placeholder="e.g. 202409"></div>
+        <div class="fg"><label>Password</label><input id="in-spass" type="password" placeholder="Password"></div>
+      </div>
+      <button class="btn" style="width:100%;padding:10px" onclick="executeRoleLogin()">Sign In to Dashboard</button>
+    </div>
+  </div>
+</div>
+
+<!-- 3. WORKSPACE -->
+<div id="screen-app" class="shell">
+  <aside class="sb no-print">
+    <div class="sb-top"><div class="sb-logo">SC</div><div><div id="sb-brand-name" style="font-weight:800;font-size:.95rem">Smart Campus</div><div id="sb-role" style="font-size:.72rem;color:#38bdf8;font-weight:700">WORKSPACE</div></div></div>
+    <nav class="sb-nav" id="sb-menu"></nav>
+    <button class="logout" onclick="goHomeGate()">Sign Out & Switch Role</button>
+  </aside>
+
+  <div class="main">
+    <header class="topbar no-print">
+      <div><h1 id="top-title" style="font-size:1.15rem">Dashboard</h1><div id="top-sub" style="font-size:.79rem;color:var(--mut)">Academic Management System</div></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn bo bsm" onclick="exportAttendanceCSV()">Export CSV</button>
+        <button class="btn bo bsm" onclick="window.print()">Print PDF</button>
+      </div>
+    </header>
+
+    <div class="pad">
+      <!-- PRINCIPAL -->
+      <div id="sv-p-overview" class="sv">
+        <div class="kgrid">
+          <div class="kpi"><div class="kval" id="kpi-p-stu">0</div><div class="klbl">Total Enrolled Students</div></div>
+          <div class="kpi g"><div class="kval" id="kpi-p-att">100%</div><div class="klbl">Overall Attendance %</div></div>
+          <div class="kpi a"><div class="kval" id="kpi-p-days">0</div><div class="klbl">Total Working Sessions</div></div>
+          <div class="kpi r"><div class="kval" id="kpi-p-short">0</div><div class="klbl">Below 75% Shortage</div></div>
+        </div>
+        <div class="card"><div class="chead"><h2>Institution White-Label Settings</h2></div>
+          <div class="g3">
+            <div class="fg"><label>Portal / Institution Title</label><input id="set-org-name" placeholder="e.g. Smart Campus Portal"></div>
+            <div class="fg"><label>Minimum Attendance % Required</label><input id="set-min-att" type="number" value="75"></div>
+            <div class="fg" style="display:flex;align-items:flex-end"><button class="btn" style="width:100%" onclick="saveOrgSettings()">Save Branding</button></div>
+          </div>
+        </div>
+        <div class="card"><div class="chead"><h2>All Enrolled Students & Attendance %</h2></div>
+          <div class="twrap"><table><thead><tr><th>Student</th><th>Batch</th><th>Parent Mobile</th><th>Biometric</th><th>Attendance %</th></tr></thead><tbody id="tbl-p-students"></tbody></table></div>
+        </div>
+      </div>
+
+      <div id="sv-p-faculty" class="sv">
+        <div class="card"><div class="chead"><h2>Create Faculty Credentials</h2></div>
+          <div class="g4">
+            <div class="fg"><label>Faculty Name</label><input id="new-t-name" placeholder="Dr. Meera Nair"></div>
+            <div class="fg"><label>Department</label><input id="new-t-dept" list="depts" value="BCA"></div>
+            <div class="fg"><label>Username</label><input id="new-t-user" placeholder="meera_bca"></div>
+            <div class="fg"><label>Password</label><input id="new-t-pass" placeholder="pass123"></div>
+          </div>
+          <button class="btn bg" onclick="createTeacherAccount()">+ Create Faculty Account</button>
+          <div class="twrap" style="margin-top:14px"><table><thead><tr><th>Name</th><th>Dept</th><th>Username</th><th>Password</th></tr></thead><tbody id="tbl-p-teachers"></tbody></table></div>
+        </div>
+      </div>
+
+      <div id="sv-p-governance" class="sv">
+        <div class="card"><div class="chead"><h2>Faculty Leave Approvals</h2></div>
+          <div class="twrap"><table><thead><tr><th>Faculty</th><th>Dept</th><th>Date & Reason</th><th>Status</th><th>Action</th></tr></thead><tbody id="tbl-p-leaves"></tbody></table></div>
+        </div>
+        <div class="card"><div class="chead"><h2>System Module Locks</h2></div>
+          <div class="twrap"><table><thead><tr><th>Module</th><th>Status</th><th>Toggle</th></tr></thead><tbody>
+            <tr><td>Marks & CCA Entry</td><td><span id="lk-marks" class="badge b-g">UNLOCKED</span></td><td><button class="btn bsm bo" onclick="flipLock('marks')">Lock / Unlock</button></td></tr>
+            <tr><td>512-D Face Attendance</td><td><span id="lk-face" class="badge b-g">UNLOCKED</span></td><td><button class="btn bsm bo" onclick="flipLock('face')">Lock / Unlock</button></td></tr>
+          </tbody></table></div>
+        </div>
+      </div>
+
+      <!-- HOD -->
+      <div id="sv-h-overview" class="sv">
+        <div class="card" style="background:linear-gradient(to right,#eff6ff,#fff)">
+          <div class="chead"><h2>Department & Semester Attendance Drill-Down</h2></div>
+          <div class="g3">
+            <div class="fg"><label>Department</label><input id="hod-f-dept" list="depts" value="BCA" oninput="renderBatchAnalytics('hod')"></div>
+            <div class="fg"><label>Select Semester / Class</label>
+              <select id="hod-f-sem" onchange="renderBatchAnalytics('hod')">
+                <option value="ALL">All Semesters</option>
+                <option value="S1">Semester 1 (S1)</option><option value="S2">Semester 2 (S2)</option>
+                <option value="S3">Semester 3 (S3)</option><option value="S4">Semester 4 (S4)</option>
+                <option value="S5">Semester 5 (S5)</option><option value="S6" selected>Semester 6 (S6)</option>
+              </select>
+            </div>
+            <div class="fg"><label>Total Working Days / Classes Held</label><input id="hod-work-days" readonly></div>
+          </div>
+        </div>
+
+        <div class="g2">
+          <div class="card"><div class="chead"><h2>Attendance Distribution (Pie Chart)</h2></div>
+            <div class="pie-box" id="hod-pie-wrap"></div>
+          </div>
+          <div class="card"><div class="chead"><h2>Batch Summary Metrics</h2></div>
+            <div class="g2">
+              <div class="kpi"><div class="kval" id="hod-b-cnt">0</div><div class="klbl">Students in Batch</div></div>
+              <div class="kpi g"><div class="kval" id="hod-b-avg">100%</div><div class="klbl">Batch Average %</div></div>
+            </div>
+            <p style="font-size:.82rem;color:var(--mut);margin-top:10px">Students below 75% are flagged automatically with the exact number of consecutive classes needed to recover.</p>
+          </div>
+        </div>
+
+        <div class="card"><div class="chead"><h2>Complete Student Attendance Percentage List</h2></div>
+          <div class="twrap"><table><thead><tr><th>Roll & Name</th><th>Semester</th><th>Classes Attended</th><th>Attendance %</th><th>Eligibility / Recovery</th></tr></thead><tbody id="tbl-hod-batch"></tbody></table></div>
+        </div>
+      </div>
+
+      <div id="sv-h-timetable" class="sv">
+        <div class="card"><div class="chead"><h2>Department Timetable & Leave Approvals</h2></div>
+          <div class="g2">
+            <div class="fg"><label>Department</label><input id="tt-dept" list="depts" value="BCA"></div>
+            <div class="fg"><label>Schedule</label><input id="tt-text" value="Hr 1: AI | Hr 2: RDBMS | Hr 3: Networks | Hr 4: Security | Hr 5: Forensics"></div>
+          </div>
+          <button class="btn" onclick="saveTimetable()">Save Timetable</button>
+          <div class="twrap" style="margin-top:16px"><table><thead><tr><th>Faculty</th><th>Dept</th><th>Date & Reason</th><th>Status</th><th>Action</th></tr></thead><tbody id="tbl-h-leaves"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- TEACHER -->
+      <div id="sv-t-enroll" class="sv">
+        <div class="g2">
+          <div class="card"><div class="chead"><h2>Step 1: Capture 512-D Student Face</h2></div>
+            <div class="cam"><video id="enroll-cam" autoplay playsinline></video><div class="oval"></div><div class="hud" id="enroll-hud">Click "Open Camera" or "Upload Photo"</div></div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+              <button class="btn bo" onclick="openEnrollCam()">Open Camera</button>
+              <button class="btn" onclick="captureEnrollFace()">Capture Face</button>
+              <label class="btn bo" style="margin:0;cursor:pointer">Upload Photo <input type="file" id="en-file-in" accept="image/*" style="display:none" onchange="uploadEnrollFace(event)"></label>
+              <span id="en-upload-badge" class="badge b-g" style="display:none">Uploaded &#10003;</span>
+            </div>
+          </div>
+          <div class="card"><div class="chead"><h2>Step 2: Student Batch & Parent WhatsApp</h2></div>
+            <div id="enroll-ready" style="display:none;align-items:center;gap:10px;background:#dcfce7;padding:8px 12px;border-radius:8px;margin-bottom:11px">
+              <img id="enroll-thumb" class="av-sm" style="width:40px;height:40px"><span style="font-size:.83rem;font-weight:700;color:#15803d">Face Captured! Enter Roll No below:</span>
+            </div>
+            <div class="g2">
+              <div class="fg"><label>Roll Number</label><input id="en-roll" placeholder="e.g. 202409" onkeydown="if(event.key==='Enter')document.getElementById('en-name').focus()"></div>
+              <div class="fg"><label>Student Full Name</label><input id="en-name" placeholder="e.g. Allan Joly" onkeydown="if(event.key==='Enter')document.getElementById('en-ph').focus()"></div>
+            </div>
+            <div class="g3">
+              <div class="fg"><label>Department</label><input id="en-dept" list="depts" value="BCA"></div>
+              <div class="fg"><label>Semester</label>
+                <select id="en-sem"><option value="S1">S1</option><option value="S2">S2</option><option value="S3">S3</option><option value="S4">S4</option><option value="S5">S5</option><option value="S6" selected>S6</option></select>
+              </div>
+              <div class="fg"><label>Parent WhatsApp No</label><input id="en-ph" placeholder="e.g. 9847001122"></div>
+            </div>
+            <div class="fg"><label>Student Login Password</label><input id="en-pass" value="student123"></div>
+            <button class="btn bg" style="width:100%;padding:10px" onclick="saveEnrolledStudent()">+ Save & Proceed to Attendance &rarr;</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="sv-t-attendance" class="sv">
+        <div class="g2">
+          <div class="card"><div class="chead"><h2>Option A: Live Camera Face Scan</h2></div>
+            <div class="cam"><video id="att-cam" autoplay playsinline></video><div class="oval"></div><div class="hud" id="att-hud">Click "Start Auto-Recognition" to scan</div></div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px">
+              <button class="btn bg" style="flex:1" onclick="startLiveRecognition()">Start Auto-Recognition</button>
+              <button class="btn bo" onclick="scanSingleFrameNow(false)">Scan Now</button>
+              <label class="btn bo" style="margin:0;cursor:pointer">Test Photo <input type="file" accept="image/*" style="display:none" onchange="recognizePhotoFile(event)"></label>
+            </div>
+          </div>
+          <div>
+            <div class="card" style="border-top:4px solid var(--pri)"><div class="chead"><h2>Option B: Manual Roll No / Name Entry</h2></div>
+              <div class="g2">
+                <div class="fg"><label>Current 1-Hour Slot</label><input id="auto-hr" readonly></div>
+                <div class="fg"><label>Subject</label><input id="auto-sub" list="subs"></div>
+              </div>
+              <div class="fg"><label>Select Enrolled Student</label><select id="man-stu-select"></select></div>
+              <div class="fg"><label>Or Type Roll No / Name</label><input id="man-stu-search" placeholder="e.g. 202409 or Allan" onkeydown="if(event.key==='Enter')markManualAttendance('Present')"></div>
+              <div style="display:flex;gap:8px;margin-bottom:10px">
+                <button class="btn bg" style="flex:1" onclick="markManualAttendance('Present')">PRESENT</button>
+                <button class="btn ba" onclick="markManualAttendance('Late')">LATE</button>
+                <button class="btn bo" onclick="markManualAttendance('OD')">OD</button>
+              </div>
+              <button class="btn bp" style="width:100%" onclick="finishSessionAndShowSummary()">End Session & View Updated % Summary &rarr;</button>
+            </div>
+
+            <div id="rec-card" style="display:none;background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:13px">
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:9px">
+                <img id="rec-img" class="av-lg" style="width:48px;height:48px">
+                <div><div style="font-size:.7rem;font-weight:800;color:#16a34a">RECORDED • UPDATED ATTENDANCE</div><div id="rec-name" style="font-weight:800"></div><div id="rec-meta" style="font-size:.8rem;color:#475569"></div></div>
+              </div>
+              <button class="btn bg" style="width:100%" onclick="sendWhatsAppAlert()">Send WhatsApp Alert to Parent</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="sv-t-analytics" class="sv">
+        <div class="card" style="background:linear-gradient(to right,#eff6ff,#fff)">
+          <div class="chead"><h2>Class & Semester Attendance Percentage Report</h2></div>
+          <div class="g3">
+            <div class="fg"><label>Department</label><input id="tr-f-dept" list="depts" value="BCA" oninput="renderBatchAnalytics('tr')"></div>
+            <div class="fg"><label>Select Class Semester</label>
+              <select id="tr-f-sem" onchange="renderBatchAnalytics('tr')">
+                <option value="ALL">All Semesters</option>
+                <option value="S1">S1</option><option value="S2">S2</option>
+                <option value="S3">S3</option><option value="S4">S4</option>
+                <option value="S5">S5</option><option value="S6" selected>S6</option>
+              </select>
+            </div>
+            <div class="fg"><label>Total Working Days / Classes</label><input id="tr-work-days" readonly></div>
+          </div>
+        </div>
+
+        <div class="g2">
+          <div class="card"><div class="chead"><h2>Class Attendance Pie Chart</h2></div>
+            <div class="pie-box" id="tr-pie-wrap"></div>
+          </div>
+          <div class="card"><div class="chead"><h2>Class Overview</h2></div>
+            <div class="g2">
+              <div class="kpi"><div class="kval" id="tr-b-cnt">0</div><div class="klbl">Students in Class</div></div>
+              <div class="kpi g"><div class="kval" id="tr-b-avg">100%</div><div class="klbl">Class Average %</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card"><div class="chead"><h2>Student-Wise Attendance Percentage</h2></div>
+          <div class="twrap"><table><thead><tr><th>Roll & Name</th><th>Semester</th><th>Attended / Total</th><th>Attendance %</th><th>Status & WhatsApp</th></tr></thead><tbody id="tbl-tr-batch"></tbody></table></div>
+        </div>
+      </div>
+
+      <div id="sv-t-academics" class="sv">
+        <div class="g2">
+          <div class="card"><div class="chead"><h2>Internal Marks & WhatsApp Result</h2></div>
+            <div class="g2"><div class="fg"><label>Student</label><select id="mk-stu-select" onchange="syncStudentPhone('mk')"></select></div><div class="fg"><label>Parent WhatsApp</label><input id="mk-ph" readonly></div></div>
+            <div class="fg"><label>Subject</label><input id="mk-sub" list="subs" value="Artificial Intelligence"></div>
+            <div class="g2"><div class="fg"><label>Exam (80)</label><input id="mk-ex" type="number" value="68" max="80"></div><div class="fg"><label>CCA (20)</label><input id="mk-cca" type="number" value="18" max="20"></div></div>
+            <button class="btn bg" style="width:100%" onclick="saveMarks()">Save Marks & Send via WhatsApp</button>
+          </div>
+          <div class="card"><div class="chead"><h2>Direct WhatsApp Note & Faculty Leave</h2></div>
+            <div class="g2"><div class="fg"><label>Student</label><select id="msg-stu-select" onchange="syncStudentPhone('msg')"></select></div><div class="fg"><label>Parent WhatsApp</label><input id="msg-ph" readonly></div></div>
+            <div class="fg"><label>WhatsApp Message to Parent</label><input id="msg-text" placeholder="Type message for parent..."></div>
+            <button class="btn bp" style="width:100%;margin-bottom:14px" onclick="sendTeacherNote()">Open WhatsApp & Send Note</button>
+            <div class="g2"><div class="fg"><label>Leave Date</label><input id="t-leave-date" type="date"></div><div class="fg"><label>Reason</label><input id="t-leave-reason" placeholder="Casual/Medical leave"></div></div>
+            <button class="btn bo" style="width:100%" onclick="submitTeacherLeave()">Submit Faculty Leave</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- STUDENT -->
+      <div id="sv-st-overview" class="sv">
+        <div class="card" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px">
+          <img id="st-img" class="av-lg"><div><h2 id="st-name">Student</h2><div id="st-meta" style="color:var(--mut);font-size:.86rem;margin:4px 0"></div><div id="st-badges"></div></div>
+        </div>
+        <div class="card"><div class="chead"><h2>AI Classroom Study Tutor</h2><button class="btn bsm bp" onclick="analyzeStudentSelf()">Analyze My Attendance & Marks</button></div>
+          <div class="g2"><div class="fg"><label>Subject</label><input id="ai-sub" list="subs" value="Artificial Intelligence"></div><div class="fg"><label>Mode</label><select id="ai-mode"><option value="explain">Concept + Example</option><option value="exam">University Exam Q&A</option></select></div></div>
+          <div class="chat" id="ai-chat"><div class="bub a">Hello! Ask any syllabus topic or click <b>Analyze My Attendance & Marks</b>.</div></div>
+          <div style="display:flex;gap:8px"><input id="ai-q" placeholder="Type topic..." onkeydown="if(event.key==='Enter')askAI()"><button class="btn" onclick="askAI()">Ask AI</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<canvas id="proc-canvas" width="64" height="64" style="display:none"></canvas>
+<datalist id="depts"><option value="BCA"><option value="BCom"><option value="BBA"><option value="BSc Psychology"><option value="BSc Cyber Forensics"></datalist>
+<datalist id="subs"><option value="Artificial Intelligence"><option value="Database Management Systems (RDBMS)"><option value="Computer Networks"><option value="Digital Forensics & Cyber Law"></datalist>
+
 <script>
-function renderLeaveEligibilityBox(totalClasses, presentClasses) {
-  const absentClasses = totalClasses - presentClasses;
-  const pct = totalClasses > 0 ? Number(((presentClasses / totalClasses) * 100).toFixed(2)) : 100;
+const defAv="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 24 24' fill='%2364748b'><rect width='24' height='24' fill='%23e2e8f0'/><path d='M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'/></svg>";
+const locks={marks:false,face:false};
+let curRole="",actT={name:"Soya",dept:"BCA"},actS="",enStr=null,atStr=null,scanTmr=null,pPhoto="",pVec=null,lastPh="",lastMsg="";
+const cd={};
+const rCfg={
+  principal:{t:"Principal Sign-In",s:"Institution Governance & Settings",d:"Demo: principal_admin / admin123",m:[{id:"sv-p-overview",l:"Overview & Settings"},{id:"sv-p-faculty",l:"Faculty Accounts"},{id:"sv-p-governance",l:"Leaves & Locks"}]},
+  hod:{t:"HOD Sign-In",s:"Department & Semester Analytics",d:"Demo: hod_admin / hod123",m:[{id:"sv-h-overview",l:"Semester Attendance & Pie"},{id:"sv-h-timetable",l:"Timetable & Leaves"}]},
+  teacher:{t:"Teacher Sign-In",s:"Biometric Enrollment & Class Attendance",d:"Demo: soya_bca / teacher123",m:[{id:"sv-t-enroll",l:"1. Enroll Student"},{id:"sv-t-attendance",l:"2. Take Attendance"},{id:"sv-t-analytics",l:"3. Class % & Pie Chart"},{id:"sv-t-academics",l:"4. Marks & WhatsApp"}]},
+  student:{t:"Student Sign-In",s:"Attendance Status & AI Tutor",d:"Use Roll No & Password",m:[{id:"sv-st-overview",l:"My Dashboard"}]}
+};
 
-  document.getElementById("boxTotal").innerText = totalClasses;
-  document.getElementById("boxPresent").innerText = presentClasses;
-  document.getElementById("boxAbsent").innerText = absentClasses;
-  document.getElementById("boxPercent").innerText = pct + "%";
+function getDB(){
+  const r=localStorage.getItem('campus_v12');
+  if(r)return JSON.parse(r);
+  const init={orgName:"Smart Campus OS",minAtt:75,teachers:[{name:"Soya",dept:"BCA",username:"soya_bca",password:"teacher123"}],students:{},timetables:{},teacherLeaves:[]};
+  localStorage.setItem('campus_v12',JSON.stringify(init));return init;
+}
+function saveDB(db){try{localStorage.setItem('campus_v12',JSON.stringify(db))}catch(e){}}
+function toast(t,m){const b=document.getElementById('toast');document.getElementById('toast-t').innerText=t;document.getElementById('toast-m').innerText=m;b.style.display='block';clearTimeout(window.tt);window.tt=setTimeout(()=>b.style.display='none',3500);}
+function applyBranding(){const db=getDB();document.getElementById('brand-pill').innerText=db.orgName+" • Biometric & Academic Portal";document.getElementById('sb-brand-name').innerText=db.orgName;if(document.getElementById('set-org-name'))document.getElementById('set-org-name').value=db.orgName;if(document.getElementById('set-min-att'))document.getElementById('set-min-att').value=db.minAtt||75;}
+function saveOrgSettings(){const db=getDB();db.orgName=document.getElementById('set-org-name').value.trim()||"Smart Campus OS";db.minAtt=+document.getElementById('set-min-att').value||75;saveDB(db);applyBranding();toast("Saved","Branding & threshold updated.");}
 
-  const badge = document.getElementById("statusBadge");
-  const banner = document.getElementById("decisionBanner");
+function openRoleLogin(r){
+  curRole=r;const c=rCfg[r];
+  document.getElementById('screen-gate').style.display='none';document.getElementById('screen-app').style.display='none';document.getElementById('screen-login').style.display='flex';
+  document.getElementById('l-title').innerText=c.t;document.getElementById('l-sub').innerText=c.s;document.getElementById('l-demo').innerText=c.d;
+  document.getElementById('f-staff').style.display=['principal','hod','teacher'].includes(r)?'block':'none';
+  document.getElementById('f-hod-dept').style.display=r==='hod'?'block':'none';
+  document.getElementById('f-student').style.display=r==='student'?'block':'none';
+}
+function fillDemoCredentials(){
+  const s=Object.values(getDB().students)[0];
+  if(curRole==='principal'){document.getElementById('in-user').value='principal_admin';document.getElementById('in-pass').value='admin123';}
+  if(curRole==='hod'){document.getElementById('in-user').value='hod_admin';document.getElementById('in-pass').value='hod123';}
+  if(curRole==='teacher'){document.getElementById('in-user').value='soya_bca';document.getElementById('in-pass').value='teacher123';}
+  if(curRole==='student'){document.getElementById('in-sroll').value=s?s.roll:'202409';document.getElementById('in-spass').value=s?s.password:'student123';}
+}
+function goHomeGate(){stopCams();document.getElementById('screen-login').style.display='none';document.getElementById('screen-app').style.display='none';document.getElementById('screen-gate').style.display='flex';applyBranding();}
+function executeRoleLogin(){
+  const db=getDB();
+  if(curRole==='principal'&&(document.getElementById('in-user').value.trim()!=='principal_admin'||document.getElementById('in-pass').value.trim()!=='admin123'))return alert("Click Auto-Fill for Principal");
+  if(curRole==='hod'){if(document.getElementById('in-user').value.trim()!=='hod_admin'||document.getElementById('in-pass').value.trim()!=='hod123')return alert("Click Auto-Fill for HOD");document.getElementById('hod-f-dept').value=document.getElementById('in-hod-dept').value.trim()||"BCA";}
+  if(curRole==='teacher'){const t=db.teachers.find(x=>x.username===document.getElementById('in-user').value.trim()&&x.password===document.getElementById('in-pass').value.trim());if(!t)return alert("Click Auto-Fill for Teacher");actT=t;document.getElementById('tr-f-dept').value=t.dept;}
+  if(curRole==='student'){const r=document.getElementById('in-sroll').value.trim(),p=document.getElementById('in-spass').value.trim();if(!db.students[r]||db.students[r].password!==p)return alert("Invalid Roll/Pass");actS=r;}
+  document.getElementById('screen-login').style.display='none';document.getElementById('screen-app').style.display='flex';
+  document.getElementById('sb-role').innerText=curRole.toUpperCase()+" PORTAL";
+  const nav=document.getElementById('sb-menu'),ms=rCfg[curRole].m;
+  nav.innerHTML=ms.map((x,i)=>`<button id="nav-${x.id}" class="sbbtn ${i===0?'active':''}" onclick="switchSV('${x.id}','${x.l}')">${x.l}</button>`).join('');
+  switchSV(ms[0].id,ms[0].l);
+}
+function switchSV(id,title){
+  stopCams();document.querySelectorAll('.sv').forEach(v=>v.classList.remove('active'));document.getElementById(id).classList.add('active');
+  document.querySelectorAll('.sbbtn').forEach(b=>b.classList.remove('active'));const nb=document.getElementById('nav-'+id);if(nb)nb.classList.add('active');
+  document.getElementById('top-title').innerText=title;
+  if(id==='sv-p-overview'||id==='sv-p-faculty'||id==='sv-p-governance')renderPrincipal();
+  if(id==='sv-h-overview'||id==='sv-h-timetable')renderBatchAnalytics('hod');
+  if(id==='sv-t-attendance'){refreshClock();populateStudentDropdowns();}
+  if(id==='sv-t-analytics')renderBatchAnalytics('tr');
+  if(id==='sv-t-academics')populateStudentDropdowns();
+  if(id==='sv-st-overview')renderStudent();
+}
 
-  if (totalClasses === 0) {
-    badge.innerText = "NO CLASSES YET";
-    badge.style.background = "#334155";
-    banner.style.background = "#1e293b";
-    banner.innerText = "Classes have not started yet.";
-    return;
+// 512-D BIOMETRIC ENGINE
+function stopCams(){clearInterval(scanTmr);if(enStr){enStr.getTracks().forEach(t=>t.stop());enStr=null;}if(atStr){atStr.getTracks().forEach(t=>t.stop());atStr=null;}}
+function extractVec(el,isV){
+  const c=document.getElementById('proc-canvas'),ctx=c.getContext('2d'),sw=isV?(el.videoWidth||320):el.width,sh=isV?(el.videoHeight||240):el.height;
+  if(!sw||!sh)return null;
+  ctx.clearRect(0,0,64,64);ctx.drawImage(el,sw*.22,sh*.15,sw*.56,sh*.70,0,0,64,64);
+  const d=ctx.getImageData(0,0,64,64).data,g=new Float32Array(256);let sum=0;
+  for(let y=0;y<16;y++)for(let x=0;x<16;x++){let b=0;for(let dy=0;dy<4;dy++)for(let dx=0;dx<4;dx++){const i=((y*4+dy)*64+(x*4+dx))*4;b+=.299*d[i]+.587*d[i+1]+.114*d[i+2];}g[y*16+x]=b/16;sum+=b/16;}
+  const m=sum/256,v=new Float32Array(512);
+  for(let i=0;i<256;i++)v[i]=g[i]-m;
+  for(let y=0;y<16;y++)for(let x=0;x<16;x++){const i=y*16+x;v[256+i]=Math.hypot(x<15?g[i+1]-g[i]:0,y<15?g[i+16]-g[i]:0);}
+  let n=0;for(let i=0;i<512;i++)n+=v[i]*v[i];n=Math.sqrt(n)||1;for(let i=0;i<512;i++)v[i]/=n;
+  return Array.from(v);
+}
+function cosSim(a,b){if(!a||!b||a.length!==b.length)return 0;let d=0;for(let i=0;i<a.length;i++)d+=a[i]*b[i];return d;}
+
+async function openEnrollCam(){
+  stopCams();
+  try{enStr=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:false});const v=document.getElementById('enroll-cam');v.srcObject=enStr;await v.play();document.getElementById('enroll-hud').innerText="Camera Active! Click Capture Face";}
+  catch(e){alert("Camera blocked! Allow permission or use Upload Photo.");}
+}
+function captureEnrollFace(){
+  const v=document.getElementById('enroll-cam');
+  if(!v.srcObject||v.readyState<2||v.videoWidth===0)return alert("Click 'Open Camera' first!");
+  const vec=extractVec(v,true);if(!vec)return;
+  const c=document.createElement('canvas');c.width=120;c.height=120;c.getContext('2d').drawImage(v,0,0,120,120);
+  pPhoto=c.toDataURL('image/jpeg',.75);pVec=vec;
+  stopCams(); // Auto-release camera and advance focus to Roll Number
+  document.getElementById('enroll-ready').style.display='flex';document.getElementById('enroll-thumb').src=pPhoto;
+  document.getElementById('enroll-hud').innerText="Captured! Now enter Roll Number & Details ->";
+  document.getElementById('en-roll').focus();
+}
+function uploadEnrollFace(e){
+  const f=e.target.files[0];if(!f)return;
+  e.target.value=""; // Clear filename immediately
+  const r=new FileReader();
+  r.onload=ev=>{const img=new Image();img.onload=()=>{pVec=extractVec(img,false);const c=document.createElement('canvas');c.width=120;c.height=120;c.getContext('2d').drawImage(img,0,0,120,120);pPhoto=c.toDataURL('image/jpeg',.75);document.getElementById('enroll-ready').style.display='flex';document.getElementById('enroll-thumb').src=pPhoto;document.getElementById('en-upload-badge').style.display='inline-block';document.getElementById('enroll-hud').innerText="Photo Processed! Enter Roll Number ->";document.getElementById('en-roll').focus();};img.src=ev.target.result;};
+  r.readAsDataURL(f);
+}
+function saveEnrolledStudent(){
+  const roll=document.getElementById('en-roll').value.trim(),name=document.getElementById('en-name').value.trim(),dept=document.getElementById('en-dept').value.trim()||"BCA",sem=document.getElementById('en-sem').value,phone=document.getElementById('en-ph').value.trim(),pass=document.getElementById('en-pass').value.trim()||"student123";
+  if(!roll||!name||!phone)return alert("Enter Roll No, Name & Parent WhatsApp No.");
+  const db=getDB(),fn=name.startsWith(roll)?name:`${roll} - ${name}`;
+  db.students[roll]={roll,name:fn,password:pass,phone,dept,sem,photo:pPhoto||defAv,faceVector:pVec||null,totalSessions:0,presentSessions:0,marks:{}};
+  saveDB(db);
+  document.getElementById('en-roll').value="";document.getElementById('en-name').value="";document.getElementById('en-ph').value="";pPhoto="";pVec=null;
+  document.getElementById('enroll-ready').style.display='none';document.getElementById('en-upload-badge').style.display='none';
+  toast("Enrolled & Advancing",`${fn} (${dept} ${sem}) saved. Moving to Attendance...`);
+  setTimeout(()=>switchSV('sv-t-attendance','2. Take Attendance'),650);
+}
+
+// ATTENDANCE & SESSION SUMMARY
+async function startLiveRecognition(){
+  if(locks.face)return alert("Locked by Principal.");
+  const fStus=Object.values(getDB().students).filter(s=>Array.isArray(s.faceVector)&&s.faceVector.length===512);
+  if(!fStus.length)return alert("Enroll at least one student with Capture Face first!");
+  stopCams();
+  try{atStr=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:false});const v=document.getElementById('att-cam');v.srcObject=atStr;await v.play();document.getElementById('att-hud').innerText=`Scanning ${fStus.length} enrolled face(s)...`;scanTmr=setInterval(()=>scanSingleFrameNow(true),1000);}
+  catch(e){alert("Camera failed! Use Option B (Manual Roll No).");}
+}
+function scanSingleFrameNow(loop){
+  const v=document.getElementById('att-cam');if(!v.srcObject||v.readyState<2||v.videoWidth===0){if(!loop)alert("Click Start Auto-Recognition first!");return;}
+  const vec=extractVec(v,true);if(vec)matchVec(vec,!loop);
+}
+function recognizePhotoFile(e){
+  const f=e.target.files[0];if(!f)return;e.target.value="";const r=new FileReader();
+  r.onload=ev=>{const img=new Image();img.onload=()=>{const vec=extractVec(img,false);if(vec)matchVec(vec,true);};img.src=ev.target.result;};r.readAsDataURL(f);
+}
+function recordAtt(roll,status,method){
+  const db=getDB(),stu=db.students[roll];if(!stu)return;
+  const i=getHourInfo(),sub=document.getElementById('auto-sub').value.trim()||i.sub;
+  stu.totalSessions+=1;stu.presentSessions+=1;
+  saveDB(db);
+  const pct=Math.round((stu.presentSessions/stu.totalSessions)*100);
+  lastPh=stu.phone;
+  lastMsg=`Smart Campus Alert: ${stu.name} (${stu.dept} ${stu.sem}) marked ${status.toUpperCase()} in ${sub} [${i.hr}] at ${i.t}. Current Attendance: ${pct}% (${stu.presentSessions}/${stu.totalSessions} classes).`;
+  document.getElementById('rec-card').style.display='block';document.getElementById('rec-img').src=stu.photo||defAv;
+  document.getElementById('rec-name').innerText=`${stu.name} — ${status.toUpperCase()} (${pct}%)`;
+  document.getElementById('rec-meta').innerText=`${method} • Attended ${stu.presentSessions}/${stu.totalSessions} classes`;
+  toast(`Marked ${status}: ${stu.name}`,`Updated Attendance: ${pct}%`);
+}
+function matchVec(vec,force){
+  const db=getDB();let best=null,sc=-1;
+  for(const s of Object.values(db.students)){if(!Array.isArray(s.faceVector)||s.faceVector.length!==512)continue;const c=cosSim(vec,s.faceVector);if(c>sc){sc=c;best=s;}}
+  const pct=best?Math.max(0,Math.min(99,Math.round(sc*100))):0;
+  if(best&&sc>=0.55){
+    const now=Date.now();if(!force&&cd[best.roll]&&now-cd[best.roll]<10000)return;cd[best.roll]=now;
+    const i=getHourInfo(),st=i.late?"Late":"Present";
+    document.getElementById('att-hud').innerText=`MATCHED: ${best.name} (${pct}% match)`;
+    recordAtt(best.roll,st,`512-D Face Scan (${pct}%)`);
+  }else{
+    document.getElementById('att-hud').innerText=best?`Scanning... Closest: ${best.name} (${pct}%)`:"No enrolled faces";
+    if(force)alert(`Low match (${pct}%). Use Option B (Manual Roll No).`);
   }
+}
+function markManualAttendance(status){
+  const db=getDB(),q=document.getElementById('man-stu-search').value.trim().toLowerCase();let r=document.getElementById('man-stu-select').value;
+  if(q){const f=Object.values(db.students).find(s=>s.roll.toLowerCase()===q||s.name.toLowerCase().includes(q));if(!f)return alert("Student not found.");r=f.roll;}
+  if(!r||!db.students[r])return alert("Enroll a student first!");
+  recordAtt(r,status,`Manual Entry (${actT.name})`);document.getElementById('man-stu-search').value="";
+}
+function finishSessionAndShowSummary(){
+  stopCams();
+  switchSV('sv-t-analytics','3. Class % & Pie Chart');
+}
+function sendWhatsAppAlert(){if(!lastPh)return;const p=lastPh.length===10?"91"+lastPh:lastPh;window.open(`https://wa.me/${p}?text=${encodeURIComponent(lastMsg)}`,'_blank');}
+function sendDirectWhatsApp(ph,msg){const p=ph.length===10?"91"+ph:ph;window.open(`https://wa.me/${p}?text=${encodeURIComponent(msg)}`,'_blank');}
 
-  // Case 1: Above 75% (GOOD - Can take leaves)
-  if (pct > 75.0) {
-    const safeLeaves = Math.floor((presentClasses / 0.75) - totalClasses);
-    badge.innerText = "GOOD • ELIGIBLE";
-    badge.style.background = "#16a34a";
-    banner.style.background = "rgba(22, 163, 74, 0.18)";
-    banner.style.border = "1px solid #16a34a";
-    banner.innerHTML = safeLeaves > 0
-      ? `✅ You are in the <b>GOOD</b> zone (${pct}%). You can safely take <b>${safeLeaves} more leave(s)</b> and still stay at or above 75% to write the exam.`
-      : `✅ You are eligible (${pct}%), but taking even <b>1 more leave</b> will drop you below 75%. Do not take leave!`;
-  }
-  // Case 2: Exact 75% (BORDERLINE - Zero leaves allowed)
-  else if (pct === 75.0) {
-    badge.innerText = "EXACT 75% • BORDERLINE";
-    badge.style.background = "#d97706";
-    banner.style.background = "rgba(217, 119, 6, 0.18)";
-    banner.style.border = "1px solid #d97706";
-    banner.innerHTML = `⚠️ You are at <b>EXACTLY 75.0%</b>. You have <b>0 leaves remaining</b>. If you take even 1 leave, your attendance will drop below 75% and you will lose exam eligibility.`;
-  }
-  // Case 3: Below 75% (SHORTAGE - Must attend consecutive classes)
-  else {
-    const classesNeeded = Math.ceil((0.75 * totalClasses - presentClasses) / 0.25);
-    badge.innerText = "SHORTAGE (<75%)";
-    badge.style.background = "#dc2626";
-    banner.style.background = "rgba(220, 38, 38, 0.18)";
-    banner.style.border = "1px solid #dc2626";
-    banner.innerHTML = `🚨 Attendance Shortage (${pct}%). <b>0 leaves allowed.</b> You must attend the next <b>${classesNeeded} consecutive classes</b> without absenting to reach 75% exam eligibility.`;
+// DEPARTMENT + SEMESTER ANALYTICS + PIE CHART
+function getRecoveryNeeded(present,total,minPct){
+  if(!total)return 0;
+  const target=minPct/100;
+  if((present/total)>=target)return 0;
+  return Math.max(1,Math.ceil((target*total-present)/(1-target)));
+}
+
+function buildPieSVG(elig,cond,short){
+  const tot=elig+cond+short;
+  if(!tot)return `<p style="color:var(--mut);font-size:.85rem">No students in selected batch.</p>`;
+  const r=45,c=2*Math.PI*r;
+  const p1=(elig/tot)*c,p2=(cond/tot)*c,p3=(short/tot)*c;
+  return `
+    <svg width="120" height="120" viewBox="0 0 120 120">
+      <circle cx="60" cy="60" r="${r}" fill="none" stroke="#e2e8f0" stroke-width="18"/>
+      <circle cx="60" cy="60" r="${r}" fill="none" stroke="#16a34a" stroke-width="18" stroke-dasharray="${p1} ${c}" transform="rotate(-90 60 60)"/>
+      <circle cx="60" cy="60" r="${r}" fill="none" stroke="#d97706" stroke-width="18" stroke-dasharray="${p2} ${c}" stroke-dashoffset="${-p1}" transform="rotate(-90 60 60)"/>
+      <circle cx="60" cy="60" r="${r}" fill="none" stroke="#dc2626" stroke-width="18" stroke-dasharray="${p3} ${c}" stroke-dashoffset="${-(p1+p2)}" transform="rotate(-90 60 60)"/>
+    </svg>
+    <div>
+      <div class="leg-item"><span class="dot" style="background:#16a34a"></span>Eligible (&ge;75%): ${elig}</div>
+      <div class="leg-item"><span class="dot" style="background:#d97706"></span>Condonation (65–74%): ${cond}</div>
+      <div class="leg-item"><span class="dot" style="background:#dc2626"></span>Shortage (&lt;65%): ${short}</div>
+    </div>`;
+}
+
+function renderBatchAnalytics(prefix){
+  const db=getDB(),minAtt=db.minAtt||75;
+  const dept=(document.getElementById(prefix+'-f-dept').value||"BCA").trim().toLowerCase();
+  const sem=document.getElementById(prefix+'-f-sem').value;
+  const list=Object.values(db.students).filter(s=>s.dept.toLowerCase()===dept&&(sem==='ALL'||s.sem===sem));
+  const maxDays=list.reduce((m,s)=>Math.max(m,s.totalSessions),0);
+  document.getElementById(prefix+'-work-days').value=`${maxDays} Working Sessions`;
+  document.getElementById(prefix+'-b-cnt').innerText=list.length;
+
+  let sumPct=0,elig=0,cond=0,short=0;
+  const rows=list.map(s=>{
+    const pct=s.totalSessions?Math.round((s.presentSessions/s.totalSessions)*100):100;
+    sumPct+=pct;
+    if(pct>=minAtt)elig++;else if(pct>=65)cond++;else short++;
+    const need=getRecoveryNeeded(s.presentSessions,s.totalSessions,minAtt);
+    const badge=pct>=minAtt?`<span class="badge b-g">Eligible (${pct}%)</span>`:`<span class="badge b-r">Shortage: Attend next ${need} classes</span>`;
+    const waMsg=`Attendance Update: ${s.name} (${s.dept} ${s.sem}) has ${pct}% attendance (${s.presentSessions}/${s.totalSessions} classes).`;
+    if(prefix==='hod'){
+      return `<tr><td><strong>${s.name}</strong></td><td>${s.sem}</td><td>${s.presentSessions} / ${s.totalSessions}</td><td><div class="ptrack"><div class="pfill" style="width:${pct}%;background:${pct<minAtt?'#dc2626':'#16a34a'}"></div></div><strong>${pct}%</strong></td><td>${badge}</td></tr>`;
+    }else{
+      return `<tr><td><img src="${s.photo||defAv}" class="av-sm"><strong>${s.name}</strong></td><td>${s.sem}</td><td>${s.presentSessions} / ${s.totalSessions}</td><td><strong>${pct}%</strong></td><td>${badge} <button class="btn bsm bg" onclick="sendDirectWhatsApp('${s.phone}','${waMsg.replace(/'/g,"")}')">WhatsApp</button></td></tr>`;
+    }
+  });
+
+  document.getElementById(prefix+'-b-avg').innerText=(list.length?Math.round(sumPct/list.length):100)+"%";
+  document.getElementById(prefix+'-pie-wrap').innerHTML=buildPieSVG(elig,cond,short);
+  document.getElementById('tbl-'+prefix+'-batch').innerHTML=rows.length?rows.join(''):`<tr><td colspan="5">No students enrolled in ${dept.toUpperCase()} (${sem}).</td></tr>`;
+  if(prefix==='hod'){
+    document.getElementById('tbl-h-leaves').innerHTML=db.teacherLeaves.length?db.teacherLeaves.map(l=>`<tr><td><strong>${l.teacher}</strong></td><td>${l.dept}</td><td>${l.date} - ${l.reason}</td><td><span class="badge ${l.status==='Approved'?'b-g':'b-a'}">${l.status}</span></td><td><button class="btn bsm bo" onclick="approveLeave(${l.id})">Approve</button></td></tr>`).join(''):`<tr><td colspan="5">No leave requests.</td></tr>`;
   }
 }
 
-// Example test with 100 days (change to real API values):
-// renderLeaveEligibilityBox(100, 85); // -> GOOD: 13 leaves allowed
-// renderLeaveEligibilityBox(100, 75); // -> EXACT 75%: 0 leaves allowed
-// renderLeaveEligibilityBox(100, 70); // -> SHORTAGE: Need 20 consecutive classes
+// PRINCIPAL, ACADEMICS & STUDENT
+function renderPrincipal(){
+  const db=getDB(),stus=Object.values(db.students),minAtt=db.minAtt||75;
+  let sa=0,maxD=0,sh=0;
+  stus.forEach(s=>{const p=s.totalSessions?Math.round(s.presentSessions/s.totalSessions*100):100;sa+=p;if(p<minAtt)sh++;maxD=Math.max(maxD,s.totalSessions);});
+  document.getElementById('kpi-p-stu').innerText=stus.length;
+  document.getElementById('kpi-p-att').innerText=(stus.length?Math.round(sa/stus.length):100)+"%";
+  document.getElementById('kpi-p-days').innerText=maxD;
+  document.getElementById('kpi-p-short').innerText=sh;
+  document.getElementById('tbl-p-students').innerHTML=stus.length?stus.map(s=>{const p=s.totalSessions?Math.round(s.presentSessions/s.totalSessions*100):100;return`<tr><td><img src="${s.photo||defAv}" class="av-sm"><strong>${s.name}</strong></td><td>${s.dept} ${s.sem}</td><td>${s.phone}</td><td><span class="badge ${s.faceVector?'b-g':'b-b'}">${s.faceVector?'512-D Active':'ID Only'}</span></td><td><strong>${p}%</strong> (${s.presentSessions}/${s.totalSessions})</td></tr>`;}).join(''):`<tr><td colspan="5">No students enrolled yet.</td></tr>`;
+  document.getElementById('tbl-p-teachers').innerHTML=db.teachers.map(t=>`<tr><td><strong>${t.name}</strong></td><td>${t.dept}</td><td><code>${t.username}</code></td><td><code>${t.password}</code></td></tr>`).join('');
+  document.getElementById('tbl-p-leaves').innerHTML=db.teacherLeaves.length?db.teacherLeaves.map(l=>`<tr><td><strong>${l.teacher}</strong></td><td>${l.dept}</td><td>${l.date} - ${l.reason}</td><td><span class="badge ${l.status==='Approved'?'b-g':'b-a'}">${l.status}</span></td><td><button class="btn bsm bo" onclick="approveLeave(${l.id})">Approve</button></td></tr>`).join(''):`<tr><td colspan="5">No leave requests.</td></tr>`;
+}
+
+function getHourInfo(){const d=new Date(),m=d.getHours()*60+d.getMinutes(),t=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});if(m>=570&&m<630)return{hr:"Hour 1 (09:30-10:30)",sub:"Artificial Intelligence",t,late:m>580};if(m>=630&&m<690)return{hr:"Hour 2 (10:30-11:30)",sub:"RDBMS",t,late:m>640};return{hr:`Active Session (${t})`,sub:"Artificial Intelligence",t,late:false};}
+function refreshClock(){const i=getHourInfo();document.getElementById('auto-hr').value=i.hr;if(!document.getElementById('auto-sub').value)document.getElementById('auto-sub').value=i.sub;document.getElementById('top-sub').innerText=`Faculty: ${actT.name} (${actT.dept}) • ${i.hr}`;}
+function populateStudentDropdowns(){
+  const stus=Object.values(getDB().students),opts=stus.length?stus.map(s=>`<option value="${s.roll}">${s.name} (${s.dept} ${s.sem})</option>`).join(''):`<option value="">-- Enroll student first --</option>`;
+  ['man-stu-select','mk-stu-select','msg-stu-select'].forEach(id=>{const e=document.getElementById(id);if(e){e.innerHTML=opts;if(id!=='man-stu-select')syncStudentPhone(id.split('-')[0]);}});
+}
+function syncStudentPhone(p){const s=getDB().students[document.getElementById(p+'-stu-select').value];if(s)document.getElementById(p+'-ph').value=s.phone;}
+function createTeacherAccount(){const name=document.getElementById('new-t-name').value.trim(),dept=document.getElementById('new-t-dept').value.trim(),username=document.getElementById('new-t-user').value.trim(),password=document.getElementById('new-t-pass').value.trim();if(!name||!username||!password)return alert("Fill all fields");const db=getDB();db.teachers.push({name,dept,username,password});saveDB(db);renderPrincipal();toast("Created",name);}
+function flipLock(k){locks[k]=!locks[k];const e=document.getElementById('lk-'+k);e.className=locks[k]?'badge b-r':'badge b-g';e.innerText=locks[k]?'LOCKED':'UNLOCKED';}
+function saveTimetable(){const d=document.getElementById('tt-dept').value.trim()||"BCA",t=document.getElementById('tt-text').value.trim(),db=getDB();db.timetables[d]=t;saveDB(db);toast("Saved",d+" timetable updated.");}
+function submitTeacherLeave(){const date=document.getElementById('t-leave-date').value,reason=document.getElementById('t-leave-reason').value.trim();if(!date||!reason)return alert("Enter date & reason");const db=getDB();db.teacherLeaves.unshift({id:Date.now(),teacher:actT.name,dept:actT.dept,date,reason,status:"Pending"});saveDB(db);toast("Submitted","Leave sent for approval.");}
+function approveLeave(id){const db=getDB(),l=db.teacherLeaves.find(x=>x.id===id);if(l)l.status="Approved";saveDB(db);if(curRole==='principal')renderPrincipal();else renderBatchAnalytics('hod');}
+function saveMarks(){if(locks.marks)return alert("Locked");const r=document.getElementById('mk-stu-select').value;if(!r)return alert("Enroll student first");const sub=document.getElementById('mk-sub').value.trim(),tot=+document.getElementById('mk-ex').value+ +document.getElementById('mk-cca').value,db=getDB(),s=db.students[r];if(s){s.marks[sub]=tot;saveDB(db);const msg=`Smart Campus Marks: ${s.name} scored ${tot}/100 in ${sub} (${tot>=40?'PASSED':'AT RISK'}).`;sendDirectWhatsApp(s.phone,msg);}}
+function sendTeacherNote(){const ph=document.getElementById('msg-ph').value.trim(),t=document.getElementById('msg-text').value.trim();if(!ph||!t)return alert("Enter message");sendDirectWhatsApp(ph,`Message from ${actT.name}: ${t}`);document.getElementById('msg-text').value="";}
+
+function renderStudent(){
+  const s=getDB().students[actS];if(!s)return;document.getElementById('st-name').innerText=s.name;document.getElementById('st-meta').innerText=`${s.dept} • Semester ${s.sem} • Roll: ${s.roll}`;document.getElementById('st-img').src=s.photo||defAv;
+  const a=s.totalSessions?Math.round(s.presentSessions/s.totalSessions*100):100,mk=Object.entries(s.marks).map(([k,v])=>`${k}: ${v}/100`).join(' | ')||'No marks yet';
+  document.getElementById('st-badges').innerHTML=`<span class="badge ${a<75?'b-r':'b-g'}">Attendance: ${a}% (${s.presentSessions}/${s.totalSessions})</span> <span class="badge b-b">${mk}</span>`;
+}
+function analyzeStudentSelf(){const s=getDB().students[actS];if(!s)return;const a=s.totalSessions?Math.round(s.presentSessions/s.totalSessions*100):100,need=getRecoveryNeeded(s.presentSessions,s.totalSessions,75),c=document.getElementById('ai-chat');c.innerHTML+=`<div class="bub u">Analyze my attendance & marks</div><div class="bub a"><b>${s.name} (${s.dept} ${s.sem}):</b> Attendance is <b>${a}%</b>. ${need?`Attend the next <b>${need} consecutive classes</b> to reach 75%.`:'You are in the safe eligible zone!'}</div>`;c.scrollTop=c.scrollHeight;}
+function askAI(){const q=document.getElementById('ai-q').value.trim(),sub=document.getElementById('ai-sub').value.trim();if(!q)return;const c=document.getElementById('ai-chat');c.innerHTML+=`<div class="bub u">${q}</div>`;document.getElementById('ai-q').value="";setTimeout(()=>{c.innerHTML+=`<div class="bub a"><strong>[${sub}] ${q}</strong><br>• Core architecture, step-by-step execution, and diagram-based university exam points ready.</div>`;c.scrollTop=c.scrollHeight;},150);}
+
+function exportAttendanceCSV(){
+  const stus=Object.values(getDB().students);if(!stus.length)return alert("No student data to export.");
+  let csv="Roll,Name,Department,Semester,ParentMobile,Attended,TotalSessions,Percentage\n";
+  stus.forEach(s=>{const p=s.totalSessions?Math.round(s.presentSessions/s.totalSessions*100):100;csv+=`"${s.roll}","${s.name}","${s.dept}","${s.sem}","${s.phone}",${s.presentSessions},${s.totalSessions},${p}%\n`;});
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download="attendance_report.csv";a.click();
+}
+
+applyBranding();
 </script>
+</body>
+</html>
