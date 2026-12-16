@@ -176,10 +176,10 @@
       </div>
     </section>
 
-    <!-- 0B. STUDENT & PARENT HUB (75% LEAVE TRACKER, ASSIGNMENTS, DAILY NOTES & SEMINAR UPLOAD) -->
+    <!-- 0B. STUDENT & PARENT HUB (75% SUBJECT LEAVE TRACKER, OD CONDONATION, HALL TICKET, ASSIGNMENTS, NOTES & SEMINARS) -->
     <section id="studentPortalSection" class="panel hidden">
       <div class="panel-header">
-        <h2>Student &amp; Parent Academic Hub (75% Tracker, Assignments, Notes &amp; Seminars)</h2>
+        <h2>Student &amp; Parent Academic Hub (75% Tracker, Hall Ticket, Notes &amp; Seminars)</h2>
         <span id="spBadge" class="badge badge-open">CHECKING...</span>
       </div>
 
@@ -189,9 +189,10 @@
             <label for="spLookupId">Student Permanent ID (e.g., KMM-2026-BCA-0001)</label>
             <input type="text" id="spLookupId" placeholder="KMM-2026-BCA-0001" />
           </div>
-          <div class="form-group" style="display:flex; align-items:flex-end; gap:8px;">
+          <div class="form-group" style="display:flex; align-items:flex-end; gap:8px; flex-wrap:wrap;">
             <button type="button" class="btn btn-primary" onclick="refreshStudentHub()">Load My Academic Hub</button>
-            <button type="button" class="btn btn-success" onclick="downloadLookupStudentIdCard()">Download Live-Photo ID (PDF)</button>
+            <button type="button" class="btn btn-success" onclick="downloadLookupStudentIdCard()">Live-Photo ID (PDF)</button>
+            <button type="button" id="spHallTicketBtn" class="btn btn-outline" onclick="downloadExamHallTicket()">Exam Hall Ticket (PDF)</button>
           </div>
         </div>
 
@@ -234,7 +235,28 @@
         </div>
 
         <div id="spDecisionBanner" class="result-box mt-20">
-          Enter your Student ID above to check your 75% leave balance, pending assignments, today's class notes, and seminar status.
+          Enter your Student ID above to check your 75% leave balance, subject-wise attendance, Hall Ticket eligibility, assignments, and daily notes.
+        </div>
+      </div>
+
+      <!-- Subject-Wise 75% Leave Breakdown -->
+      <div class="card mt-20">
+        <h3>Subject-Wise 75% Leave Allowance Breakdown</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Subject Code</th>
+                <th>Subject Name</th>
+                <th>Attended / Total</th>
+                <th>Leaves Taken</th>
+                <th>Attendance %</th>
+                <th>Safe Leaves Left</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="spSubjectEligibilityBody"></tbody>
+          </table>
         </div>
       </div>
 
@@ -249,19 +271,60 @@
         </div>
       </div>
 
-      <!-- Daily Class Notes at Home -->
+      <!-- Module-Wise Class Notes & Question Bank -->
       <div class="card mt-20">
         <div class="panel-header">
-          <h3>Today's Class Notes &amp; Study Materials (Learn at Home)</h3>
-          <button type="button" class="btn btn-outline btn-sm" onclick="loadDailyClassNotes()">Refresh Notes</button>
+          <h3>Module-Wise Subject Notes &amp; Question Bank (Study at Home)</h3>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <select id="noteModuleFilter" onchange="loadDailyClassNotes()">
+              <option value="ALL">All Modules</option>
+              <option value="Module 1">Module 1</option>
+              <option value="Module 2">Module 2</option>
+              <option value="Module 3">Module 3</option>
+              <option value="Module 4">Module 4</option>
+              <option value="Module 5">Module 5</option>
+              <option value="Previous Question Paper">Previous Question Papers</option>
+            </select>
+            <button type="button" class="btn btn-outline btn-sm" onclick="loadDailyClassNotes()">Refresh</button>
+          </div>
         </div>
         <div id="studentClassNotesList" class="list-container">
-          <p class="muted">Loading daily class notes published by teachers...</p>
+          <p class="muted">Loading subject notes published by teachers...</p>
         </div>
       </div>
 
-      <!-- Seminar Paper Upload for HOD & Teacher Review -->
+      <!-- Medical / Duty Leave (OD) Condonation & Seminar Upload -->
       <div class="grid-2 mt-20">
+        <div class="card">
+          <h3>Apply for Medical / Duty Leave (OD) Condonation</h3>
+          <p class="muted">Upload medical certificate or college sports/arts duty proof. HOD approval converts your absence into OD and restores 75% eligibility.</p>
+          <form id="studentCondonationForm">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="condLeaveDate">Date of Absence</label>
+                <input type="date" id="condLeaveDate" required />
+              </div>
+              <div class="form-group">
+                <label for="condReasonType">Leave Category</label>
+                <select id="condReasonType">
+                  <option value="MEDICAL">Medical Leave (Doctor Certificate)</option>
+                  <option value="SPORTS_ARTS_OD">College Sports / Arts / NSS Duty (OD)</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="condDescription">Reason Details</label>
+              <input type="text" id="condDescription" placeholder="e.g., Fever / University Sports Meet" required />
+            </div>
+            <div class="form-group">
+              <label for="condProofFile">Upload Certificate / Proof (PDF / JPG / PNG)</label>
+              <input type="file" id="condProofFile" accept=".pdf,.jpg,.jpeg,.png" required />
+            </div>
+            <button type="submit" class="btn btn-success btn-block">Submit Condonation Request to HOD</button>
+          </form>
+          <div id="studentCondonationStatusList" class="list-container mt-20"></div>
+        </div>
+
         <div class="card">
           <h3>Upload Seminar Paper / PPT (For Teacher &amp; HOD Review)</h3>
           <form id="studentSeminarForm">
@@ -279,18 +342,12 @@
             </div>
             <button type="submit" class="btn btn-primary btn-block">Submit Seminar Paper to Teacher &amp; HOD</button>
           </form>
-        </div>
-
-        <div class="card">
-          <h3>My Seminar Submissions &amp; HOD / Teacher Approval</h3>
-          <div id="studentSeminarStatusList" class="list-container">
-            <p class="muted">No seminar papers uploaded yet.</p>
-          </div>
+          <div id="studentSeminarStatusList" class="list-container mt-20"></div>
         </div>
       </div>
 
       <div class="card mt-20">
-        <h3>Parent &amp; Student Shortage Notifications (&lt;75% Alerts)</h3>
+        <h3>Parent &amp; Student Attendance Alerts (80% Early Warning &amp; &lt;75% Shortage)</h3>
         <div id="spAlertsList" class="list-container">
           <p class="muted">No attendance shortage alerts.</p>
         </div>
@@ -300,7 +357,7 @@
     <!-- 1. LIVE FACE ATTENDANCE SECTION -->
     <section id="attendanceSection" class="panel">
       <div class="panel-header">
-        <h2>Hour-Wise Live Face Attendance</h2>
+        <h2>Hour-Wise Live Face Attendance (Fast 3-Frame Liveness)</h2>
         <span id="sessionStatusBadge" class="badge badge-neutral">No Active Session</span>
       </div>
 
@@ -330,8 +387,8 @@
 
           <hr class="divider" />
 
-          <h3>2. Live Webcam Liveness Scanner (Primary Attendance)</h3>
-          <p class="muted">All students must mark attendance via Live Face Scan. Manual override is locked unless live face recognition fails.</p>
+          <h3>2. High-Speed Webcam Liveness Scanner</h3>
+          <p class="muted">Look at the camera and blink naturally. Attendance verifies in under 0.5 seconds. Manual override unlocks only if live scan fails.</p>
           <div class="webcam-box">
             <video id="attVideo" autoplay playsinline muted></video>
             <canvas id="attCanvas" class="hidden"></canvas>
@@ -376,14 +433,13 @@
       </div>
     </section>
 
-    <!-- 1B. FACULTY & HOD ACADEMIC LMS (ASSIGNMENTS, NOTIFICATIONS, DAILY NOTES & SEMINAR REVIEW) -->
+    <!-- 1B. FACULTY & HOD ACADEMIC LMS (ASSIGNMENTS, NOTIFICATIONS, MODULE NOTES, OD CONDONATION & SEMINAR REVIEW) -->
     <section id="facultyLmsSection" class="panel hidden">
       <div class="panel-header">
-        <h2>Assignments, Daily Class Notes &amp; Seminar Review (Teacher &amp; HOD)</h2>
+        <h2>Assignments, Module Notes, OD Condonation &amp; Seminar Review</h2>
         <button type="button" class="btn btn-outline btn-sm" onclick="refreshFacultyLms()">Refresh All</button>
       </div>
 
-      <!-- Live Teacher Notifications Banner -->
       <div class="card">
         <h3>Student Submission Notifications (Real-Time Alert Feed)</h3>
         <div id="teacherNotificationsList" class="list-container">
@@ -424,9 +480,9 @@
           </form>
         </div>
 
-        <!-- Upload Daily Class Notes for Students at Home -->
+        <!-- Upload Module-Wise Subject PDF Notes -->
         <div class="card">
-          <h3>Publish Today's Class Notes (For Students at Home)</h3>
+          <h3>Upload Subject PDF Notes by Module (For Students at Home)</h3>
           <form id="publishNoteForm">
             <div class="form-row">
               <div class="form-group">
@@ -434,28 +490,41 @@
                 <select id="noteCourseSelect"></select>
               </div>
               <div class="form-group">
+                <label for="noteModuleSelect">Module / Category</label>
+                <select id="noteModuleSelect">
+                  <option value="Module 1">Module 1</option>
+                  <option value="Module 2">Module 2</option>
+                  <option value="Module 3">Module 3</option>
+                  <option value="Module 4">Module 4</option>
+                  <option value="Module 5">Module 5</option>
+                  <option value="Previous Question Paper">Previous Question Paper</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="noteTopicTitle">Topic / Chapter Title</label>
+                <input type="text" id="noteTopicTitle" placeholder="e.g., Normalization (1NF, 2NF, 3NF)" required />
+              </div>
+              <div class="form-group">
                 <label for="noteClassDate">Class Date</label>
                 <input type="date" id="noteClassDate" />
               </div>
             </div>
             <div class="form-group">
-              <label for="noteTopicTitle">Topic Taught Today</label>
-              <input type="text" id="noteTopicTitle" placeholder="e.g., Normalization (1NF, 2NF, 3NF) & BCNF" required />
+              <label for="noteSummaryText">Key Summary / Study Points</label>
+              <input type="text" id="noteSummaryText" placeholder="Covered decomposition rules and solved examples..." required />
             </div>
             <div class="form-group">
-              <label for="noteSummaryText">Key Summary / Homework Points</label>
-              <input type="text" id="noteSummaryText" placeholder="Covered decomposition rules and solved 3 examples..." required />
-            </div>
-            <div class="form-group">
-              <label for="noteFileInput">Attach Notes PDF / Slides (Optional)</label>
+              <label for="noteFileInput">Attach Subject PDF / Slides</label>
               <input type="file" id="noteFileInput" accept=".pdf,.ppt,.pptx,.doc,.docx,.txt" />
             </div>
-            <button type="submit" class="btn btn-success btn-block">Share Class Notes with Students</button>
+            <button type="submit" class="btn btn-success btn-block">Publish Module Notes</button>
           </form>
         </div>
       </div>
 
-      <!-- Review Student Assignment Submissions & Grade (Syncs to Marks) -->
+      <!-- Review Student Assignment Submissions -->
       <div class="card mt-20">
         <div class="panel-header">
           <h3>Review &amp; Grade Assignment Submissions (Auto-Updates Marks Table)</h3>
@@ -478,7 +547,30 @@
         </div>
       </div>
 
-      <!-- Seminar Papers Review (HOD & Teacher) -->
+      <!-- Medical / OD Condonation Approval (HOD / Principal) -->
+      <div class="card mt-20">
+        <div class="panel-header">
+          <h3>Medical &amp; Duty Leave (OD) Condonation Requests (HOD Approval)</h3>
+          <button type="button" class="btn btn-outline btn-sm" onclick="loadAllCondonations()">Refresh Requests</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Absence Date</th>
+                <th>Type &amp; Reason</th>
+                <th>Certificate Proof</th>
+                <th>Status</th>
+                <th>HOD Decision</th>
+              </tr>
+            </thead>
+            <tbody id="condonationsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Seminar Papers Review -->
       <div class="card mt-20">
         <div class="panel-header">
           <h3>Student Seminar Papers &amp; Abstracts (HOD &amp; Teacher Approval)</h3>

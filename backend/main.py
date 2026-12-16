@@ -1,7 +1,7 @@
 """
 Smart Campus Portal - FastAPI Application Server
 Course: MG6SECBCA300 - Software Development Lab
-Complete 6-Role Live-Photo, Fees, 75% Leave Engine & Academic LMS (Assignments, Notes, Seminars)
+Complete 6-Role Live-Photo, Fees, 75% Subject-Wise Leave Engine, Condonation (OD), Hall Ticket & LMS
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
 UPLOADS_DIR = BASE_DIR / "uploads"
 
-for sub in ("assignments", "notes", "seminars"):
+for sub in ("assignments", "notes", "seminars", "condonations"):
     (UPLOADS_DIR / sub).mkdir(parents=True, exist_ok=True)
 
 SECRET_KEY = os.getenv("JWT_SECRET_KEY", "smart-campus-portal-mgu-bca-2026-secret")
@@ -49,12 +49,12 @@ ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 480
 
 security = HTTPBearer(auto_error=False)
-cv_engine = FaceRecognitionEngine(similarity_threshold=0.78)
+cv_engine = FaceRecognitionEngine(similarity_threshold=0.74)
 
 app = FastAPI(
     title="Smart Campus Portal API",
-    description="AI-Powered Face Recognition Attendance, Fees, LMS & Campus Management System",
-    version="2.2.0",
+    description="AI-Powered Face Recognition Attendance, Fees, LMS, Condonation & Hall Ticket System",
+    version="2.4.0",
 )
 
 app.add_middleware(
@@ -77,7 +77,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
 
 def init_extension_schema(db: Session) -> None:
-    """Create non-editable ID triggers, fee tracker, department working days, ID card assets, alerts, and LMS tables."""
+    """Create non-editable ID triggers, fee tracker, department working days, alerts, LMS, and condonation tables."""
     db.execute(
         text(
             """
@@ -149,8 +149,6 @@ def init_extension_schema(db: Session) -> None:
             """
         )
     )
-
-    # Academic LMS Tables: Assignments, Submissions, Teacher Notifications, Daily Notes, Seminars
     db.execute(
         text(
             """
@@ -208,6 +206,7 @@ def init_extension_schema(db: Session) -> None:
                 note_id INTEGER PRIMARY KEY AUTOINCREMENT,
                 course_id INTEGER NOT NULL,
                 teacher_id INTEGER NOT NULL,
+                module_tag TEXT DEFAULT 'Module 1',
                 topic_title TEXT NOT NULL,
                 summary_text TEXT NOT NULL,
                 class_date TEXT NOT NULL,
@@ -218,6 +217,12 @@ def init_extension_schema(db: Session) -> None:
             """
         )
     )
+    # Upgrade existing class_notes table safely if module_tag wasn't present
+    try:
+        db.execute(text("ALTER TABLE class_notes ADD COLUMN module_tag TEXT DEFAULT 'Module 1'"))
+    except Exception:
+        pass
+
     db.execute(
         text(
             """
@@ -238,8 +243,37 @@ def init_extension_schema(db: Session) -> None:
             """
         )
     )
+    db.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS condonation_requests (
+                condonation_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                student_id INTEGER NOT NULL,
+                leave_date TEXT NOT NULL,
+                reason_type TEXT DEFAULT 'MEDICAL',
+                description TEXT DEFAULT '',
+                proof_url TEXT NOT NULL,
+                original_filename TEXT NOT NULL,
+                status TEXT DEFAULT 'PENDING',
+                reviewed_by TEXT DEFAULT '',
+                reviewer_remarks TEXT DEFAULT '',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+    )
 
-    # Seed default BCA 100 working days
+    # Lower default similarity cutoff to 0.74 for smooth, fast recognition
+    db.execute(
+        text(
+            """
+            UPDATE system_settings
+            SET setting_value = '0.74'
+            WHERE setting_key = 'cosine_similarity_threshold' AND setting_value = '0.78'
+            """
+        )
+    )
+
     db.execute(
         text(
             """
@@ -249,7 +283,6 @@ def init_extension_schema(db: Session) -> None:
         )
     )
 
-    # Seed default Front Desk account
     existing_fd = db.execute(
         text("SELECT user_id FROM users WHERE email = 'frontdesk@kmmcollege.edu.in'")
     ).first()
@@ -355,11 +388,6 @@ class DeptWorkingDaysRequest(BaseModel):
     total_working_days: int = Field(..., ge=1, le=365)
 
 
-class IdCardAssetUploadRequest(BaseModel):
-    asset_key: str
-    image_base64: str
-
-
 class EnrollFaceRequest(BaseModel):
     student_id: int
     angle_type: str = Field("FRONT", pattern="^(FRONT|LEFT|RIGHT)$")
@@ -411,6 +439,11 @@ class GradeSubmissionRequest(BaseModel):
 
 class ReviewSeminarRequest(BaseModel):
     review_status: str = Field(..., pattern="^(APPROVED|NEEDS_REVISION|PENDING)$")
+    reviewer_remarks: str = ""
+
+
+class ReviewCondonationRequest(BaseModel):
+    status: str = Field(..., pattern="^(APPROVED|REJECTED|PENDING)$")
     reviewer_remarks: str = ""
 
 
@@ -622,13 +655,20 @@ def dispatch_shortage_alerts(
     parent_whatsapp: str,
     stats: dict,
 ) -> None:
-    if stats["status"] != "SHORTAGE":
+    if stats["status"] == "SHORTAGE":
+        msg = (
+            f"Attendance Shortage Alert: {student_name} ({unique_id}, {dept_code}) is at "
+            f"{stats['percentage']}% ({stats['present']}/{stats['total']} classes). "
+            f"Must attend {stats['recovery_classes']} consecutive classes to regain 75% eligibility."
+        )
+    elif 75.0 <= stats["percentage"] <= 80.0 and stats["total"] > 0:
+        msg = (
+            f"Early 80% Leave Warning: {student_name} ({unique_id}, {dept_code}) is now at "
+            f"{stats['percentage']}% ({stats['absent']} leaves taken). Only {stats['safe_leaves']} safe leave(s) left before <75% shortage."
+        )
+    else:
         return
-    msg = (
-        f"Attendance Shortage Alert: {student_name} ({unique_id}, {dept_code}) is at "
-        f"{stats['percentage']}% ({stats['present']}/{stats['total']} classes). "
-        f"Must attend {stats['recovery_classes']} consecutive classes to regain 75% eligibility."
-    )
+
     wa_url = build_whatsapp_url(parent_whatsapp, msg) if parent_whatsapp else ""
     for role in ("PARENT", "TEACHER", "HOD", "PRINCIPAL"):
         db.execute(
@@ -755,7 +795,7 @@ def get_me(current_user: dict = Depends(get_current_user)):
 
 
 # ----------------------------------------------------------------------------
-# Academic LMS: Assignments, Deadlines, Notifications, Daily Notes & Seminars
+# Academic LMS: Assignments, Deadlines, Notifications, Module Notes, Seminars & Condonation
 # ----------------------------------------------------------------------------
 @app.post("/api/lms/assignments", status_code=201)
 def create_assignment(
@@ -828,6 +868,15 @@ def list_assignments(
                 {"aid": r["assignment_id"], "sid": student["student_id"]},
             ).mappings().first()
             item["my_submission"] = dict(sub) if sub else None
+            if not sub and item["is_overdue"] and student.get("parent_whatsapp"):
+                warn_msg = (
+                    f"Smart Campus Alert: Your ward {student['full_name']} ({student['roll_no']}) "
+                    f"has NOT submitted the assignment '{r['title']}' ({r['course_code']}) "
+                    f"which was due on {r['due_date']}."
+                )
+                item["parent_overdue_whatsapp"] = build_whatsapp_url(student["parent_whatsapp"], warn_msg)
+            else:
+                item["parent_overdue_whatsapp"] = None
         else:
             sub_count = db.execute(
                 text("SELECT COUNT(*) FROM assignment_submissions WHERE assignment_id = :aid"),
@@ -891,7 +940,6 @@ def submit_student_assignment(
         },
     )
 
-    # Notify the teacher who gave this assignment
     notif_msg = (
         f"Student {student['full_name']} ({student['roll_no']}) submitted assignment "
         f"'{assignment['title']}' for {assignment['course_code']} ({sub_status})."
@@ -977,7 +1025,6 @@ def grade_assignment_submission(
         {"m": req.marks_awarded, "rem": req.teacher_remarks.strip(), "subid": submission_id},
     )
 
-    # Sync directly into the main Marks table as ASSIGNMENT exam_type
     db.execute(
         text(
             """
@@ -1028,6 +1075,7 @@ def get_teacher_notifications(
 @app.post("/api/lms/notes", status_code=201)
 def upload_daily_class_note(
     course_id: int = Form(...),
+    module_tag: str = Form("Module 1"),
     topic_title: str = Form(...),
     summary_text: str = Form(...),
     class_date: str = Form(""),
@@ -1047,14 +1095,15 @@ def upload_daily_class_note(
         text(
             """
             INSERT INTO class_notes
-                (course_id, teacher_id, topic_title, summary_text, class_date, file_url, original_filename)
+                (course_id, teacher_id, module_tag, topic_title, summary_text, class_date, file_url, original_filename)
             VALUES
-                (:cid, :tid, :topic, :summary, :dt, :url, :fname)
+                (:cid, :tid, :mtag, :topic, :summary, :dt, :url, :fname)
             """
         ),
         {
             "cid": course_id,
             "tid": current_user["user_id"],
+            "mtag": module_tag.strip() or "Module 1",
             "topic": topic_title.strip(),
             "summary": summary_text.strip(),
             "dt": dt,
@@ -1063,12 +1112,13 @@ def upload_daily_class_note(
         },
     )
     db.commit()
-    return {"message": f"Daily class notes for '{topic_title}' published to students & parents."}
+    return {"message": f"Notes ({module_tag}) for '{topic_title}' published to students & parents."}
 
 
 @app.get("/api/lms/notes")
 def list_daily_class_notes(
     course_id: Optional[int] = Query(None),
+    module_tag: Optional[str] = Query(None),
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
@@ -1077,11 +1127,15 @@ def list_daily_class_notes(
         FROM class_notes n
         JOIN courses c ON n.course_id = c.course_id
         LEFT JOIN users u ON n.teacher_id = u.user_id
+        WHERE 1=1
     """
-    params = {}
+    params: Dict[str, object] = {}
     if course_id:
-        query += " WHERE n.course_id = :cid"
+        query += " AND n.course_id = :cid"
         params["cid"] = course_id
+    if module_tag and module_tag.upper() != "ALL":
+        query += " AND UPPER(COALESCE(n.module_tag, 'Module 1')) = :mtag"
+        params["mtag"] = module_tag.upper().strip()
     query += " ORDER BY n.class_date DESC, n.note_id DESC"
     rows = db.execute(text(query), params).mappings().all()
     return [dict(r) for r in rows]
@@ -1171,6 +1225,127 @@ def review_seminar_paper(
     )
     db.commit()
     return {"message": f"Seminar paper marked as {req.review_status}."}
+
+
+# ----------------------------------------------------------------------------
+# Medical / On-Duty (OD) Condonation Workflow
+# ----------------------------------------------------------------------------
+@app.post("/api/lms/condonation", status_code=201)
+def submit_condonation_request(
+    student_roll: str = Form(...),
+    leave_date: str = Form(...),
+    reason_type: str = Form("MEDICAL"),
+    description: str = Form(""),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    student = resolve_student_by_identifier(db, student_roll)
+    if not student:
+        raise HTTPException(status_code=404, detail="Valid Student ID is required.")
+
+    proof_url, orig_name = save_uploaded_file(file, "condonations")
+    db.execute(
+        text(
+            """
+            INSERT INTO condonation_requests
+                (student_id, leave_date, reason_type, description, proof_url, original_filename, status)
+            VALUES
+                (:sid, :ldt, :rtype, :desc, :url, :fname, 'PENDING')
+            """
+        ),
+        {
+            "sid": student["student_id"],
+            "ldt": leave_date.strip(),
+            "rtype": reason_type.upper().strip(),
+            "desc": description.strip(),
+            "url": proof_url,
+            "fname": orig_name,
+        },
+    )
+    db.commit()
+    return {"message": f"Condonation / {reason_type} proof submitted for HOD approval."}
+
+
+@app.get("/api/lms/condonation")
+def list_condonation_requests(
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    rows = db.execute(
+        text(
+            """
+            SELECT cr.*, st.roll_no, st.full_name, d.dept_code
+            FROM condonation_requests cr
+            JOIN students st ON cr.student_id = st.student_id
+            JOIN departments d ON st.dept_id = d.dept_id
+            ORDER BY cr.condonation_id DESC
+            """
+        )
+    ).mappings().all()
+    return [dict(r) for r in rows]
+
+
+@app.post("/api/lms/condonation/{condonation_id}/review")
+def review_condonation_request(
+    condonation_id: int,
+    req: ReviewCondonationRequest,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    if current_user["role"] not in ("HOD", "PRINCIPAL"):
+        raise HTTPException(status_code=403, detail="Only HOD or Principal can approve Medical/OD condonation.")
+
+    item = db.execute(
+        text("SELECT * FROM condonation_requests WHERE condonation_id = :cid"),
+        {"cid": condonation_id},
+    ).mappings().first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Condonation request not found.")
+
+    db.execute(
+        text(
+            """
+            UPDATE condonation_requests
+            SET status = :st,
+                reviewed_by = :rby,
+                reviewer_remarks = :rem
+            WHERE condonation_id = :cid
+            """
+        ),
+        {
+            "st": req.status,
+            "rby": f"{current_user['full_name']} ({current_user['role']})",
+            "rem": req.reviewer_remarks.strip(),
+            "cid": condonation_id,
+        },
+    )
+
+    converted_count = 0
+    if req.status == "APPROVED":
+        # Convert any ABSENT records on that leave_date to OD so 75% attendance recalculates automatically
+        res = db.execute(
+            text(
+                """
+                UPDATE attendance_records
+                SET status = 'OD',
+                    verification_mode = 'OD_CONDONATION'
+                WHERE student_id = :sid
+                  AND status = 'ABSENT'
+                  AND session_id IN (
+                      SELECT session_id FROM attendance_sessions WHERE session_date = :ldt
+                  )
+                """
+            ),
+            {"sid": item["student_id"], "ldt": item["leave_date"]},
+        )
+        converted_count = res.rowcount or 0
+
+    db.commit()
+    return {
+        "message": f"Condonation {req.status}. {converted_count} absent hour(s) on {item['leave_date']} converted to OD.",
+        "converted_hours": converted_count,
+    }
 
 
 # ----------------------------------------------------------------------------
@@ -1535,7 +1710,7 @@ def download_student_id_card_pdf(student_identifier: str, db: Session = Depends(
 
 
 # ----------------------------------------------------------------------------
-# Department Working Days & Student Predictive Leave Calculator
+# Department Working Days, Overall & Subject-Wise 75% Eligibility & Exam Hall Ticket PDF
 # ----------------------------------------------------------------------------
 @app.get("/api/department/working-days")
 def list_department_working_days(db: Session = Depends(get_db)):
@@ -1590,7 +1765,7 @@ def get_student_75_eligibility(unique_id: str, db: Session = Depends(get_db)):
     row = db.execute(
         text(
             """
-            SELECT st.student_id, st.roll_no, st.full_name, st.semester, d.dept_code,
+            SELECT st.student_id, st.roll_no, st.full_name, st.semester, st.dept_id, d.dept_code,
                    COUNT(ar.record_id) AS total_hours,
                    SUM(CASE WHEN ar.status IN ('PRESENT', 'LATE', 'OD') THEN 1 ELSE 0 END) AS attended_hours,
                    COALESCE(f.fee_plan, 'MONTHLY_5000') AS fee_plan,
@@ -1619,6 +1794,66 @@ def get_student_75_eligibility(unique_id: str, db: Session = Depends(get_db)):
         planned_days,
         min_pct,
     )
+
+    # Subject-wise 75% leave breakdown
+    course_rows = db.execute(
+        text(
+            """
+            SELECT c.course_id, c.course_code, c.course_name,
+                   COUNT(ar.record_id) AS total_hours,
+                   SUM(CASE WHEN ar.status IN ('PRESENT', 'LATE', 'OD') THEN 1 ELSE 0 END) AS attended_hours
+            FROM courses c
+            LEFT JOIN attendance_sessions s ON c.course_id = s.course_id
+            LEFT JOIN attendance_records ar ON s.session_id = ar.session_id AND ar.student_id = :sid
+            WHERE c.dept_id = :did AND c.semester = :sem
+            GROUP BY c.course_id
+            ORDER BY c.course_code
+            """
+        ),
+        {"sid": row["student_id"], "did": row["dept_id"], "sem": row["semester"]},
+    ).mappings().all()
+
+    subjects = []
+    for cr in course_rows:
+        c_stat = calculate_75_rule(
+            int(cr["total_hours"] or 0),
+            int(cr["attended_hours"] or 0),
+            max(1, planned_days // 5),
+            min_pct,
+        )
+        subjects.append(
+            {
+                "course_code": cr["course_code"],
+                "course_name": cr["course_name"],
+                "total": c_stat["total"],
+                "present": c_stat["present"],
+                "absent": c_stat["absent"],
+                "percentage": c_stat["percentage"],
+                "safe_leaves": c_stat["safe_leaves"],
+                "recovery_classes": c_stat["recovery_classes"],
+                "eligible": c_stat["eligible"],
+            }
+        )
+
+    # Check Hall Ticket Gate: 75% Attendance + Fees Paid + Zero Overdue Missing Assignments
+    today_str = date.today().isoformat()
+    overdue_missing = db.execute(
+        text(
+            """
+            SELECT COUNT(*) FROM assignments a
+            JOIN courses c ON a.course_id = c.course_id
+            WHERE c.dept_id = :did AND c.semester = :sem AND a.due_date < :today
+              AND a.assignment_id NOT IN (
+                  SELECT assignment_id FROM assignment_submissions WHERE student_id = :sid
+              )
+            """
+        ),
+        {"did": row["dept_id"], "sem": row["semester"], "today": today_str, "sid": row["student_id"]},
+    ).scalar() or 0
+
+    fee_cleared = row["current_month_status"] == "PAID" or row["semester_status"] == "PAID"
+    hall_ticket_ready = bool(stats["eligible"] and fee_cleared and int(overdue_missing) == 0)
+
     return {
         "student_id": row["student_id"],
         "unique_id": row["roll_no"],
@@ -1626,6 +1861,15 @@ def get_student_75_eligibility(unique_id: str, db: Session = Depends(get_db)):
         "department": row["dept_code"],
         "semester": row["semester"],
         "eligibility": stats,
+        "subjects": subjects,
+        "hall_ticket": {
+            "eligible": hall_ticket_ready,
+            "attendance_ok": bool(stats["eligible"]),
+            "fee_ok": fee_cleared,
+            "assignments_ok": int(overdue_missing) == 0,
+            "overdue_missing_count": int(overdue_missing),
+            "pdf_url": f"/api/student/{row['roll_no']}/hall-ticket",
+        },
         "fees": {
             "fee_plan": row["fee_plan"],
             "semester_status": row["semester_status"],
@@ -1634,6 +1878,80 @@ def get_student_75_eligibility(unique_id: str, db: Session = Depends(get_db)):
             "last_paid_note": row["last_paid_note"],
         },
     }
+
+
+@app.get("/api/student/{unique_id}/hall-ticket")
+def download_exam_hall_ticket_pdf(unique_id: str, db: Session = Depends(get_db)):
+    info = get_student_75_eligibility(unique_id, db)
+    ht = info["hall_ticket"]
+    if not ht["eligible"]:
+        reasons = []
+        if not ht["attendance_ok"]:
+            reasons.append("Attendance < 75%")
+        if not ht["fee_ok"]:
+            reasons.append("Fee Unpaid")
+        if not ht["assignments_ok"]:
+            reasons.append(f"{ht['overdue_missing_count']} Overdue Assignment(s) Pending")
+        raise HTTPException(
+            status_code=403,
+            detail=f"Hall Ticket Locked ({', '.join(reasons)}).",
+        )
+
+    student = resolve_student_by_identifier(db, unique_id)
+    assets_rows = db.execute(text("SELECT asset_key, image_base64 FROM id_card_assets")).mappings().all()
+    assets = {r["asset_key"]: r["image_base64"] for r in assets_rows}
+    photo_img = decode_data_url_to_imagereader(assets.get(f"STUDENT_PHOTO_{student['student_id']}", ""))
+
+    buf = io.BytesIO()
+    w, h = 210 * mm, 148 * mm  # A5 Landscape Hall Ticket
+    c = canvas.Canvas(buf, pagesize=(w, h))
+
+    c.setFillColorRGB(0.06, 0.11, 0.22)
+    c.rect(0, h - 24 * mm, w, 24 * mm, fill=1, stroke=0)
+    c.setFillColorRGB(1, 1, 1)
+    c.setFont("Helvetica-Bold", 14)
+    c.drawString(12 * mm, h - 10 * mm, "KMM COLLEGE OF ARTS & SCIENCE, CHOVVARA")
+    c.setFont("Helvetica", 9.5)
+    c.drawString(12 * mm, h - 17 * mm, "PROVISIONAL UNIVERSITY EXAMINATION HALL TICKET (VERIFIED)")
+
+    if photo_img:
+        c.drawImage(photo_img, 12 * mm, h - 68 * mm, width=28 * mm, height=34 * mm, mask="auto")
+
+    x_info = 46 * mm
+    c.setFillColorRGB(0.05, 0.05, 0.05)
+    c.setFont("Helvetica-Bold", 12)
+    c.drawString(x_info, h - 38 * mm, f"Candidate Name: {info['full_name'].upper()}")
+    c.setFont("Helvetica-Bold", 10.5)
+    c.setFillColorRGB(0.02, 0.45, 0.75)
+    c.drawString(x_info, h - 46 * mm, f"Permanent Register ID: {info['unique_id']}")
+
+    c.setFillColorRGB(0.15, 0.15, 0.15)
+    c.setFont("Helvetica", 10)
+    c.drawString(x_info, h - 54 * mm, f"Department & Semester: {info['department']} — Semester {info['semester']}")
+    c.drawString(x_info, h - 61 * mm, f"Verified Attendance: {info['eligibility']['percentage']}% (75% Rule Cleared)")
+    c.drawString(x_info, h - 68 * mm, "Fee & Assignment Clearance: APPROVED")
+
+    qr = qrcode.make(f"HALLTICKET|{info['unique_id']}|SEM{info['semester']}|CLEARED")
+    qr_buf = io.BytesIO()
+    qr.save(qr_buf, format="PNG")
+    qr_buf.seek(0)
+    c.drawImage(ImageReader(qr_buf), w - 42 * mm, h - 68 * mm, width=30 * mm, height=30 * mm)
+
+    c.setStrokeColorRGB(0.7, 0.7, 0.7)
+    c.line(12 * mm, 24 * mm, w - 12 * mm, 24 * mm)
+    c.setFont("Helvetica", 8.5)
+    c.drawString(12 * mm, 16 * mm, "Candidate Signature")
+    c.drawRightString(w - 12 * mm, 16 * mm, "Controller of Examinations / Principal")
+
+    c.showPage()
+    c.save()
+    buf.seek(0)
+
+    return StreamingResponse(
+        buf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename={info['unique_id']}_Hall_Ticket.pdf"},
+    )
 
 
 @app.get("/api/alerts/{role}")
@@ -2040,7 +2358,7 @@ def scan_live_attendance(
     if probe_vec is None:
         raise HTTPException(status_code=400, detail="Could not isolate frontal face.")
 
-    threshold = float(get_setting(db, "cosine_similarity_threshold", "0.78"))
+    threshold = float(get_setting(db, "cosine_similarity_threshold", "0.74"))
     candidate_rows = db.execute(
         text(
             """
@@ -2370,6 +2688,12 @@ def attendance_summary_report(
             msg = (
                 f"Attendance Shortage Warning: {r['full_name']} ({r['roll_no']}) "
                 f"currently has {stats['percentage']}% attendance (minimum required: {min_pct}%)."
+            )
+            alert_url = build_whatsapp_url(r["parent_whatsapp"], msg)
+        elif 75.0 <= stats["percentage"] <= 80.0 and total > 0:
+            msg = (
+                f"Early 80% Leave Warning: {r['full_name']} ({r['roll_no']}) is at "
+                f"{stats['percentage']}% ({stats['safe_leaves']} safe leaves remaining)."
             )
             alert_url = build_whatsapp_url(r["parent_whatsapp"], msg)
 

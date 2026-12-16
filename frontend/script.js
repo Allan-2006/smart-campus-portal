@@ -254,7 +254,7 @@ function unlockManualOverride(reasonText) {
 }
 
 // ----------------------------------------------------------------------------
-// Webcam Capture Utilities
+// High-Speed Webcam Capture Utilities (320x240 Compact Frames)
 // ----------------------------------------------------------------------------
 async function startCamera(videoId) {
   const video = document.getElementById(videoId);
@@ -264,7 +264,7 @@ async function startCamera(videoId) {
       cameraStreams[videoId].getTracks().forEach((t) => t.stop());
     }
     const stream = await navigator.mediaDevices.getUserMedia({
-      video: { width: 640, height: 480, facingMode: "user" },
+      video: { width: 320, height: 240, facingMode: "user" },
       audio: false,
     });
     cameraStreams[videoId] = stream;
@@ -280,11 +280,11 @@ function grabFrameBase64(videoId, canvasId) {
   const video = document.getElementById(videoId);
   const canvas = document.getElementById(canvasId);
   if (!video || !canvas || !video.videoWidth || video.readyState < 2) return null;
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
+  canvas.width = 320;
+  canvas.height = 240;
   const ctx = canvas.getContext("2d");
-  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL("image/jpeg", 0.9);
+  ctx.drawImage(video, 0, 0, 320, 240);
+  return canvas.toDataURL("image/jpeg", 0.78);
 }
 
 // ----------------------------------------------------------------------------
@@ -393,11 +393,12 @@ function initDashboardForms() {
     }
   });
 
-  // Faculty: Publish Today's Class Notes
+  // Faculty: Publish Module-Wise Subject PDF Notes
   document.getElementById("publishNoteForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = new FormData();
     fd.append("course_id", document.getElementById("noteCourseSelect").value);
+    fd.append("module_tag", document.getElementById("noteModuleSelect").value);
     fd.append("topic_title", document.getElementById("noteTopicTitle").value.trim());
     fd.append("summary_text", document.getElementById("noteSummaryText").value.trim());
     fd.append("class_date", document.getElementById("noteClassDate").value);
@@ -417,6 +418,38 @@ function initDashboardForms() {
       showMessage("globalToast", data.message, false);
       e.target.reset();
       loadDailyClassNotes();
+    } catch (err) {
+      showMessage("globalToast", err.message, true);
+    }
+  });
+
+  // Student: Submit Medical / Duty Leave (OD) Condonation Request
+  document.getElementById("studentCondonationForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const uid = document.getElementById("spLookupId")?.value.trim();
+    const proofFile = document.getElementById("condProofFile")?.files?.[0];
+    if (!uid || !proofFile) {
+      showMessage("globalToast", "Enter your Student ID above and attach your Medical/OD proof.", true);
+      return;
+    }
+    const fd = new FormData();
+    fd.append("student_roll", uid);
+    fd.append("leave_date", document.getElementById("condLeaveDate").value);
+    fd.append("reason_type", document.getElementById("condReasonType").value);
+    fd.append("description", document.getElementById("condDescription").value.trim());
+    fd.append("file", proofFile);
+
+    try {
+      const res = await fetch(`${API_BASE}/api/lms/condonation`, {
+        method: "POST",
+        headers: authBearerOnly(),
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Condonation upload failed");
+      showMessage("globalToast", data.message, false);
+      e.target.reset();
+      loadStudentCondonations();
     } catch (err) {
       showMessage("globalToast", err.message, true);
     }
@@ -533,11 +566,12 @@ function initDashboardForms() {
 }
 
 // ----------------------------------------------------------------------------
-// Academic LMS Functions (Assignments, Notifications, Class Notes & Seminars)
+// Academic LMS Functions (Assignments, Notifications, Class Notes, OD & Seminars)
 // ----------------------------------------------------------------------------
 async function refreshFacultyLms() {
   loadTeacherNotifications();
   loadFacultyAssignmentsDropdown();
+  loadAllCondonations();
   loadAllSeminars();
 }
 
@@ -636,6 +670,56 @@ async function gradeSubmission(submissionId) {
   }
 }
 
+async function loadAllCondonations() {
+  const tbody = document.getElementById("condonationsTableBody");
+  if (!tbody) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/lms/condonation`, { headers: authHeaders() });
+    if (!res.ok) return;
+    const list = await res.json();
+    tbody.innerHTML = list
+      .map(
+        (cr) => `
+      <tr>
+        <td><strong>${cr.roll_no}</strong><br/><span class="muted">${cr.full_name} (${cr.dept_code})</span></td>
+        <td><strong>${cr.leave_date}</strong></td>
+        <td><strong>${cr.reason_type}</strong><br/><span class="muted">${cr.description || ""}</span></td>
+        <td><a href="${cr.proof_url}" target="_blank" class="btn btn-outline btn-sm">${cr.original_filename}</a></td>
+        <td><span class="badge ${cr.status === "APPROVED" ? "badge-open" : cr.status === "REJECTED" ? "badge-closed" : "badge-neutral"}">${cr.status}</span></td>
+        <td>
+          <div class="btn-row" style="margin-top:0;">
+            <button class="btn btn-success btn-sm" onclick="reviewCondonation(${cr.condonation_id}, 'APPROVED')">Approve OD</button>
+            <button class="btn btn-danger btn-sm" onclick="reviewCondonation(${cr.condonation_id}, 'REJECTED')">Reject</button>
+          </div>
+        </td>
+      </tr>`
+      )
+      .join("");
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+async function reviewCondonation(condonationId, statusVal) {
+  try {
+    const res = await fetch(`${API_BASE}/api/lms/condonation/${condonationId}/review`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({
+        status: statusVal,
+        reviewer_remarks: statusVal === "APPROVED" ? "Medical/OD approved & attendance restored" : "Insufficient proof",
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Condonation review failed");
+    showMessage("globalToast", data.message, false);
+    loadAllCondonations();
+    loadAttendanceReport();
+  } catch (err) {
+    showMessage("globalToast", err.message, true);
+  }
+}
+
 async function loadAllSeminars() {
   const tbody = document.getElementById("seminarsTableBody");
   if (!tbody) return;
@@ -690,6 +774,7 @@ async function refreshStudentHub() {
   await lookupStudentEligibility();
   await loadStudentAssignments();
   await loadDailyClassNotes();
+  await loadStudentCondonations();
   await loadStudentSeminars();
 }
 
@@ -711,18 +796,21 @@ async function loadStudentAssignments() {
     container.innerHTML = list
       .map((a) => {
         const sub = a.my_submission;
+        const waAlert = a.parent_overdue_whatsapp
+          ? `<a href="${a.parent_overdue_whatsapp}" target="_blank" class="btn btn-danger btn-sm">WhatsApp Parent (Overdue)</a>`
+          : "";
         const statusBadge = sub
           ? `<span class="badge badge-open">SUBMITTED (${sub.submission_status})${sub.marks_awarded != null ? ` • Score: ${sub.marks_awarded}/${a.max_marks}` : ""}</span>`
-          : `<span class="badge ${a.is_overdue ? "badge-closed" : "badge-neutral"}">${a.is_overdue ? "DEADLINE PASSED" : `DUE: ${a.due_date}`}</span>`;
+          : `<span class="badge ${a.is_overdue ? "badge-closed" : "badge-neutral"}">${a.is_overdue ? "DEADLINE PASSED" : `DUE: ${a.due_date}`}</span> ${waAlert}`;
         return `
         <div class="alert-row" style="flex-wrap:wrap; gap:10px;">
           <div>
             <strong>[${a.course_code}] ${a.title}</strong> — <span class="muted">By ${a.teacher_name || "Faculty"} | Due: <b>${a.due_date}</b></span>
             <div class="muted">${a.description || ""}</div>
           </div>
-          <div style="display:flex; align-items:center; gap:8px;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             ${statusBadge}
-            <input type="file" id="sub_file_${a.assignment_id}" style="width:190px;" />
+            <input type="file" id="sub_file_${a.assignment_id}" style="width:185px;" />
             <button class="btn btn-primary btn-sm" onclick="submitAssignmentFile(${a.assignment_id})">Submit</button>
           </div>
         </div>`;
@@ -763,12 +851,16 @@ async function submitAssignmentFile(assignmentId) {
 async function loadDailyClassNotes() {
   const container = document.getElementById("studentClassNotesList");
   if (!container) return;
+  const modFilter = document.getElementById("noteModuleFilter")?.value || "ALL";
   try {
-    const res = await fetch(`${API_BASE}/api/lms/notes`, { headers: authHeaders() });
+    const res = await fetch(
+      `${API_BASE}/api/lms/notes?module_tag=${encodeURIComponent(modFilter)}`,
+      { headers: authHeaders() }
+    );
     if (!res.ok) return;
     const notes = await res.json();
     if (notes.length === 0) {
-      container.innerHTML = `<p class="muted">No class notes uploaded yet.</p>`;
+      container.innerHTML = `<p class="muted">No subject notes uploaded for ${modFilter} yet.</p>`;
       return;
     }
     container.innerHTML = notes
@@ -776,10 +868,41 @@ async function loadDailyClassNotes() {
         (n) => `
       <div class="alert-row">
         <div>
-          <strong>[${n.class_date}] ${n.course_code} — ${n.topic_title}</strong>
-          <div class="muted">${n.summary_text} (By ${n.teacher_name || "Teacher"})</div>
+          <span class="badge badge-neutral">${n.module_tag || "Module 1"}</span>
+          <strong>[${n.course_code}] ${n.topic_title}</strong> <span class="muted">(${n.class_date})</span>
+          <div class="muted">${n.summary_text} — By ${n.teacher_name || "Teacher"}</div>
         </div>
-        ${n.file_url ? `<a href="${n.file_url}" target="_blank" class="btn btn-success btn-sm">Download Notes</a>` : `<span class="muted">Summary Only</span>`}
+        ${n.file_url ? `<a href="${n.file_url}" target="_blank" class="btn btn-success btn-sm">Download PDF</a>` : `<span class="muted">Summary Only</span>`}
+      </div>`
+      )
+      .join("");
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+async function loadStudentCondonations() {
+  const uid = document.getElementById("spLookupId")?.value.trim().toUpperCase();
+  const container = document.getElementById("studentCondonationStatusList");
+  if (!container) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/lms/condonation`, { headers: authHeaders() });
+    if (!res.ok) return;
+    const all = await res.json();
+    const mine = uid ? all.filter((c) => c.roll_no.toUpperCase() === uid) : all;
+    if (mine.length === 0) {
+      container.innerHTML = `<p class="muted">No Medical / OD condonation requests submitted yet.</p>`;
+      return;
+    }
+    container.innerHTML = mine
+      .map(
+        (cr) => `
+      <div class="alert-row">
+        <div>
+          <strong>${cr.leave_date} (${cr.reason_type})</strong>
+          <div class="muted">${cr.reviewer_remarks || "Awaiting HOD approval"}</div>
+        </div>
+        <span class="badge ${cr.status === "APPROVED" ? "badge-open" : cr.status === "REJECTED" ? "badge-closed" : "badge-neutral"}">${cr.status}</span>
       </div>`
       )
       .join("");
@@ -819,7 +942,7 @@ async function loadStudentSeminars() {
 }
 
 // ----------------------------------------------------------------------------
-// Fees, Student 75% Predictive Leave Calculator & Directory Loaders
+// Fees, Student 75% Predictive Leave Calculator & Exam Hall Ticket PDF
 // ----------------------------------------------------------------------------
 async function loadFeesTable() {
   const tbody = document.getElementById("feesTableBody");
@@ -890,6 +1013,15 @@ function downloadLookupStudentIdCard() {
   window.open(`${API_BASE}/api/frontdesk/id-card/${encodeURIComponent(uid)}`, "_blank");
 }
 
+function downloadExamHallTicket() {
+  const uid = document.getElementById("spLookupId")?.value.trim();
+  if (!uid) {
+    showMessage("globalToast", "Enter Student ID first.", true);
+    return;
+  }
+  window.open(`${API_BASE}/api/student/${encodeURIComponent(uid)}/hall-ticket`, "_blank");
+}
+
 async function lookupStudentEligibility() {
   const uid = document.getElementById("spLookupId")?.value.trim();
   if (!uid) {
@@ -905,6 +1037,7 @@ async function lookupStudentEligibility() {
 
     const el = data.eligibility;
     const fees = data.fees;
+    const ht = data.hall_ticket;
 
     document.getElementById("spPlannedDays").textContent = `${el.planned_working_days} Days`;
     document.getElementById("spPresentTotal").textContent = `${el.present} / ${el.total}`;
@@ -915,6 +1048,36 @@ async function lookupStudentEligibility() {
     document.getElementById("spNextLeavePct").textContent = `${el.next_leave_pct}% (-${el.next_leave_drop}%)`;
     document.getElementById("spFeeStatus").textContent = `${fees.current_month_status} (Sem: ${fees.semester_status})`;
 
+    const htBtn = document.getElementById("spHallTicketBtn");
+    if (htBtn) {
+      if (ht.eligible) {
+        htBtn.className = "btn btn-success";
+        htBtn.textContent = "Download Hall Ticket (PDF)";
+      } else {
+        htBtn.className = "btn btn-danger";
+        htBtn.textContent = "Hall Ticket Locked";
+      }
+    }
+
+    // Populate Subject-Wise 75% Leave Breakdown
+    const subjBody = document.getElementById("spSubjectEligibilityBody");
+    if (subjBody) {
+      subjBody.innerHTML = (data.subjects || [])
+        .map(
+          (s) => `
+        <tr>
+          <td><strong>${s.course_code}</strong></td>
+          <td>${s.course_name}</td>
+          <td>${s.present} / ${s.total}</td>
+          <td>${s.absent}</td>
+          <td><strong>${s.percentage}%</strong></td>
+          <td>${s.eligible ? `${s.safe_leaves} safe leaves` : `Need ${s.recovery_classes} classes`}</td>
+          <td><span class="badge ${s.eligible ? "badge-open" : "badge-closed"}">${s.eligible ? "ELIGIBLE" : "SHORTAGE"}</span></td>
+        </tr>`
+        )
+        .join("");
+    }
+
     const badge = document.getElementById("spBadge");
     const banner = document.getElementById("spDecisionBanner");
 
@@ -924,7 +1087,7 @@ async function lookupStudentEligibility() {
       banner.innerHTML = `
         <strong>🚨 Attendance Shortage (${el.percentage}%):</strong> You have taken <b>${el.absent} leave(s)</b>.
         You have <b>0 safe leaves allowed</b>. You must attend the next <b>${el.recovery_classes} consecutive classes</b> to reach 75%.
-        Taking 1 more leave will drop your attendance to <b>${el.next_leave_pct}%</b> (-${el.next_leave_drop}%).
+        Hall Ticket Status: <b>${ht.eligible ? "UNLOCKED" : "LOCKED (Clear Attendance/Fees/Assignments)"}</b>.
       `;
     } else if (el.status === "BORDERLINE") {
       badge.textContent = "EXACT 75.0% • BORDERLINE";
@@ -940,7 +1103,7 @@ async function lookupStudentEligibility() {
         <strong>✅ Good Standing (${el.percentage}%):</strong> Out of <b>${el.planned_working_days} department working days</b>,
         you have taken <b>${el.absent} leave(s)</b> and still have <b>${el.remaining_term_leaves} term leaves</b> in your 75% budget
         (<b>${el.safe_leaves} safe leave(s)</b> immediately available right now).
-        If you take 1 leave in the next class, your attendance will drop by <b>${el.next_leave_drop}%</b> (to <b>${el.next_leave_pct}%</b>).
+        Exam Hall Ticket: <b>${ht.eligible ? "READY TO DOWNLOAD" : "LOCKED (Check Fees / Overdue Assignments)"}</b>.
       `;
     }
   } catch (err) {
@@ -1086,7 +1249,7 @@ async function captureAndEnrollFace() {
 }
 
 // ----------------------------------------------------------------------------
-// Hour-Wise Live Attendance & Fallback Manual Override
+// High-Speed Hour-Wise Live Attendance (3 Compact Frames in 0.36s)
 // ----------------------------------------------------------------------------
 async function openAttendanceSession() {
   const courseId = parseInt(document.getElementById("attCourseSelect").value, 10);
@@ -1124,14 +1287,14 @@ async function scanFaceAttendance() {
 
   const scanBtn = document.getElementById("scanBtn");
   scanBtn.disabled = true;
-  scanBtn.textContent = "Capturing Liveness (Blink)...";
+  scanBtn.textContent = "Scanning (0.4s)...";
 
   try {
     const frames = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 3; i++) {
       const f = grabFrameBase64("attVideo", "attCanvas");
       if (f) frames.push(f);
-      await new Promise((r) => setTimeout(r, 200));
+      if (i < 2) await new Promise((r) => setTimeout(r, 120));
     }
 
     if (frames.length < 2) {
