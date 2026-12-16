@@ -26,6 +26,12 @@ function authHeaders() {
   };
 }
 
+function authBearerOnly() {
+  return {
+    Authorization: `Bearer ${getToken()}`,
+  };
+}
+
 function showMessage(elementId, message, isError = false) {
   const el = document.getElementById(elementId);
   if (!el) return;
@@ -158,13 +164,17 @@ document.addEventListener("DOMContentLoaded", () => {
     loadAttendanceReport();
     loadRoleShortageAlerts(user.role);
     loadDeptWorkingDays();
+    loadDailyClassNotes();
 
+    if (user.role === "PRINCIPAL" || user.role === "HOD" || user.role === "TEACHER") {
+      refreshFacultyLms();
+    }
     if (user.role === "PRINCIPAL" || user.role === "HOD") {
       loadSettings();
     }
     if ((user.role === "STUDENT" || user.role === "PARENT") && user.linked_roll_no) {
       document.getElementById("spLookupId").value = user.linked_roll_no;
-      lookupStudentEligibility();
+      refreshStudentHub();
     }
   }
 });
@@ -178,6 +188,7 @@ function configureRoleNavigation(user) {
     hide("navFrontDeskBtn");
   } else if (role === "FRONT_DESK") {
     hide("navAttendanceBtn");
+    hide("navFacultyLmsBtn");
     hide("navCoursesBtn");
     hide("navMarksBtn");
     hide("navSettingsBtn");
@@ -185,6 +196,7 @@ function configureRoleNavigation(user) {
   } else if (role === "STUDENT" || role === "PARENT") {
     hide("navFrontDeskBtn");
     hide("navAttendanceBtn");
+    hide("navFacultyLmsBtn");
     hide("navStudentsBtn");
     hide("navCoursesBtn");
     hide("navMarksBtn");
@@ -340,7 +352,6 @@ function initDashboardForms() {
         resBox.classList.remove("hidden");
         showMessage("globalToast", `Student ${data.unique_id} enrolled with live photo!`, false);
 
-        // Reset form and require fresh live photo for next student
         fdForm.reset();
         frontDeskCapturedPhotoB64 = "";
         document.getElementById("fdPhotoPreviewBox").classList.add("hidden");
@@ -355,6 +366,92 @@ function initDashboardForms() {
       }
     });
   }
+
+  // Faculty: Create Assignment with Deadline
+  document.getElementById("createAssignmentForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const payload = {
+      course_id: parseInt(document.getElementById("assignCourseSelect").value, 10),
+      title: document.getElementById("assignTitle").value.trim(),
+      description: document.getElementById("assignDesc").value.trim(),
+      due_date: document.getElementById("assignDueDate").value,
+      max_marks: parseFloat(document.getElementById("assignMaxMarks").value || "20"),
+    };
+    try {
+      const res = await fetch(`${API_BASE}/api/lms/assignments`, {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Failed to create assignment");
+      showMessage("globalToast", data.message, false);
+      e.target.reset();
+      refreshFacultyLms();
+    } catch (err) {
+      showMessage("globalToast", err.message, true);
+    }
+  });
+
+  // Faculty: Publish Today's Class Notes
+  document.getElementById("publishNoteForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData();
+    fd.append("course_id", document.getElementById("noteCourseSelect").value);
+    fd.append("topic_title", document.getElementById("noteTopicTitle").value.trim());
+    fd.append("summary_text", document.getElementById("noteSummaryText").value.trim());
+    fd.append("class_date", document.getElementById("noteClassDate").value);
+    const noteFile = document.getElementById("noteFileInput")?.files?.[0];
+    if (noteFile) {
+      fd.append("file", noteFile);
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/api/lms/notes`, {
+        method: "POST",
+        headers: authBearerOnly(),
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Failed to publish class notes");
+      showMessage("globalToast", data.message, false);
+      e.target.reset();
+      loadDailyClassNotes();
+    } catch (err) {
+      showMessage("globalToast", err.message, true);
+    }
+  });
+
+  // Student: Upload Seminar Paper for Teacher & HOD Review
+  document.getElementById("studentSeminarForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const uid = document.getElementById("spLookupId")?.value.trim();
+    const semFile = document.getElementById("semFileInput")?.files?.[0];
+    if (!uid || !semFile) {
+      showMessage("globalToast", "Enter your Student ID above and choose a seminar file.", true);
+      return;
+    }
+    const fd = new FormData();
+    fd.append("student_roll", uid);
+    fd.append("topic_title", document.getElementById("semTopicTitle").value.trim());
+    fd.append("abstract_text", document.getElementById("semAbstractText").value.trim());
+    fd.append("file", semFile);
+
+    try {
+      const res = await fetch(`${API_BASE}/api/lms/seminars`, {
+        method: "POST",
+        headers: authBearerOnly(),
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Seminar upload failed");
+      showMessage("globalToast", data.message, false);
+      e.target.reset();
+      loadStudentSeminars();
+    } catch (err) {
+      showMessage("globalToast", err.message, true);
+    }
+  });
 
   document.getElementById("addStudentForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -435,6 +532,295 @@ function initDashboardForms() {
   });
 }
 
+// ----------------------------------------------------------------------------
+// Academic LMS Functions (Assignments, Notifications, Class Notes & Seminars)
+// ----------------------------------------------------------------------------
+async function refreshFacultyLms() {
+  loadTeacherNotifications();
+  loadFacultyAssignmentsDropdown();
+  loadAllSeminars();
+}
+
+async function loadTeacherNotifications() {
+  const box = document.getElementById("teacherNotificationsList");
+  if (!box) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/lms/teacher-notifications`, { headers: authHeaders() });
+    if (!res.ok) return;
+    const items = await res.json();
+    if (items.length === 0) {
+      box.innerHTML = `<p class="muted">No assignment submission notifications yet.</p>`;
+      return;
+    }
+    box.innerHTML = items
+      .map(
+        (n) => `
+      <div class="alert-row">
+        <span><strong>[${n.course_code}]</strong> ${n.message}</span>
+        <span class="muted">${n.created_at}</span>
+      </div>`
+      )
+      .join("");
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+async function loadFacultyAssignmentsDropdown() {
+  const sel = document.getElementById("reviewAssignmentSelect");
+  if (!sel) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/lms/assignments`, { headers: authHeaders() });
+    if (!res.ok) return;
+    const list = await res.json();
+    sel.innerHTML = list
+      .map(
+        (a) =>
+          `<option value="${a.assignment_id}">${a.course_code}: ${a.title} (Due: ${a.due_date} • ${a.submission_count} submitted)</option>`
+      )
+      .join("");
+    if (list.length > 0) {
+      loadSubmissionsForSelectedAssignment();
+    }
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+async function loadSubmissionsForSelectedAssignment() {
+  const aid = document.getElementById("reviewAssignmentSelect")?.value;
+  const tbody = document.getElementById("assignmentSubmissionsBody");
+  if (!aid || !tbody) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/lms/assignments/${aid}/submissions`, {
+      headers: authHeaders(),
+    });
+    if (!res.ok) return;
+    const subs = await res.json();
+    tbody.innerHTML = subs
+      .map(
+        (s) => `
+      <tr>
+        <td><strong>${s.roll_no}</strong></td>
+        <td>${s.full_name}</td>
+        <td><a href="${s.file_url}" target="_blank" class="btn btn-outline btn-sm">${s.original_filename}</a></td>
+        <td><span class="badge ${s.submission_status === "ON_TIME" ? "badge-open" : "badge-closed"}">${s.submission_status}</span></td>
+        <td><input type="number" id="grade_m_${s.submission_id}" value="${s.marks_awarded ?? ""}" placeholder="/ ${s.max_marks}" style="width:80px;" /></td>
+        <td><button class="btn btn-success btn-sm" onclick="gradeSubmission(${s.submission_id})">Save Marks</button></td>
+      </tr>`
+      )
+      .join("");
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+async function gradeSubmission(submissionId) {
+  const marksVal = parseFloat(document.getElementById(`grade_m_${submissionId}`)?.value);
+  if (Number.isNaN(marksVal)) {
+    showMessage("globalToast", "Enter valid marks first.", true);
+    return;
+  }
+  try {
+    const res = await fetch(`${API_BASE}/api/lms/submissions/${submissionId}/grade`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({ marks_awarded: marksVal, teacher_remarks: "Evaluated" }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Grading failed");
+    showMessage("globalToast", data.message, false);
+    loadMarkStats();
+  } catch (err) {
+    showMessage("globalToast", err.message, true);
+  }
+}
+
+async function loadAllSeminars() {
+  const tbody = document.getElementById("seminarsTableBody");
+  if (!tbody) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/lms/seminars`, { headers: authHeaders() });
+    if (!res.ok) return;
+    const list = await res.json();
+    tbody.innerHTML = list
+      .map(
+        (sp) => `
+      <tr>
+        <td><strong>${sp.roll_no}</strong><br/><span class="muted">${sp.full_name}</span></td>
+        <td>${sp.dept_code} - Sem ${sp.semester}</td>
+        <td><strong>${sp.topic_title}</strong><br/><span class="muted">${sp.abstract_text || ""}</span></td>
+        <td><a href="${sp.file_url}" target="_blank" class="btn btn-outline btn-sm">${sp.original_filename}</a></td>
+        <td><span class="badge ${sp.review_status === "APPROVED" ? "badge-open" : sp.review_status === "NEEDS_REVISION" ? "badge-closed" : "badge-neutral"}">${sp.review_status}</span></td>
+        <td>
+          <div class="btn-row" style="margin-top:0;">
+            <button class="btn btn-success btn-sm" onclick="reviewSeminar(${sp.seminar_id}, 'APPROVED')">Approve</button>
+            <button class="btn btn-danger btn-sm" onclick="reviewSeminar(${sp.seminar_id}, 'NEEDS_REVISION')">Revision</button>
+          </div>
+        </td>
+      </tr>`
+      )
+      .join("");
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+async function reviewSeminar(seminarId, statusVal) {
+  try {
+    const res = await fetch(`${API_BASE}/api/lms/seminars/${seminarId}/review`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({
+        review_status: statusVal,
+        reviewer_remarks: statusVal === "APPROVED" ? "Approved for seminar presentation" : "Please revise and re-upload",
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Review failed");
+    showMessage("globalToast", data.message, false);
+    loadAllSeminars();
+  } catch (err) {
+    showMessage("globalToast", err.message, true);
+  }
+}
+
+// Student Hub Loaders
+async function refreshStudentHub() {
+  await lookupStudentEligibility();
+  await loadStudentAssignments();
+  await loadDailyClassNotes();
+  await loadStudentSeminars();
+}
+
+async function loadStudentAssignments() {
+  const uid = document.getElementById("spLookupId")?.value.trim();
+  const container = document.getElementById("studentAssignmentsList");
+  if (!container) return;
+  try {
+    const url = uid
+      ? `${API_BASE}/api/lms/assignments?student_roll=${encodeURIComponent(uid)}`
+      : `${API_BASE}/api/lms/assignments`;
+    const res = await fetch(url, { headers: authHeaders() });
+    if (!res.ok) return;
+    const list = await res.json();
+    if (list.length === 0) {
+      container.innerHTML = `<p class="muted">No assignments posted yet.</p>`;
+      return;
+    }
+    container.innerHTML = list
+      .map((a) => {
+        const sub = a.my_submission;
+        const statusBadge = sub
+          ? `<span class="badge badge-open">SUBMITTED (${sub.submission_status})${sub.marks_awarded != null ? ` • Score: ${sub.marks_awarded}/${a.max_marks}` : ""}</span>`
+          : `<span class="badge ${a.is_overdue ? "badge-closed" : "badge-neutral"}">${a.is_overdue ? "DEADLINE PASSED" : `DUE: ${a.due_date}`}</span>`;
+        return `
+        <div class="alert-row" style="flex-wrap:wrap; gap:10px;">
+          <div>
+            <strong>[${a.course_code}] ${a.title}</strong> — <span class="muted">By ${a.teacher_name || "Faculty"} | Due: <b>${a.due_date}</b></span>
+            <div class="muted">${a.description || ""}</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            ${statusBadge}
+            <input type="file" id="sub_file_${a.assignment_id}" style="width:190px;" />
+            <button class="btn btn-primary btn-sm" onclick="submitAssignmentFile(${a.assignment_id})">Submit</button>
+          </div>
+        </div>`;
+      })
+      .join("");
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+async function submitAssignmentFile(assignmentId) {
+  const uid = document.getElementById("spLookupId")?.value.trim();
+  const fileInput = document.getElementById(`sub_file_${assignmentId}`);
+  const file = fileInput?.files?.[0];
+  if (!uid || !file) {
+    showMessage("globalToast", "Enter your Student ID above and select a file before submitting.", true);
+    return;
+  }
+  const fd = new FormData();
+  fd.append("student_roll", uid);
+  fd.append("file", file);
+
+  try {
+    const res = await fetch(`${API_BASE}/api/lms/assignments/${assignmentId}/submit`, {
+      method: "POST",
+      headers: authBearerOnly(),
+      body: fd,
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Assignment submission failed");
+    showMessage("globalToast", data.message, false);
+    loadStudentAssignments();
+  } catch (err) {
+    showMessage("globalToast", err.message, true);
+  }
+}
+
+async function loadDailyClassNotes() {
+  const container = document.getElementById("studentClassNotesList");
+  if (!container) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/lms/notes`, { headers: authHeaders() });
+    if (!res.ok) return;
+    const notes = await res.json();
+    if (notes.length === 0) {
+      container.innerHTML = `<p class="muted">No class notes uploaded yet.</p>`;
+      return;
+    }
+    container.innerHTML = notes
+      .map(
+        (n) => `
+      <div class="alert-row">
+        <div>
+          <strong>[${n.class_date}] ${n.course_code} — ${n.topic_title}</strong>
+          <div class="muted">${n.summary_text} (By ${n.teacher_name || "Teacher"})</div>
+        </div>
+        ${n.file_url ? `<a href="${n.file_url}" target="_blank" class="btn btn-success btn-sm">Download Notes</a>` : `<span class="muted">Summary Only</span>`}
+      </div>`
+      )
+      .join("");
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+async function loadStudentSeminars() {
+  const uid = document.getElementById("spLookupId")?.value.trim().toUpperCase();
+  const container = document.getElementById("studentSeminarStatusList");
+  if (!container) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/lms/seminars`, { headers: authHeaders() });
+    if (!res.ok) return;
+    const all = await res.json();
+    const mine = uid ? all.filter((s) => s.roll_no.toUpperCase() === uid) : all;
+    if (mine.length === 0) {
+      container.innerHTML = `<p class="muted">No seminar papers uploaded yet.</p>`;
+      return;
+    }
+    container.innerHTML = mine
+      .map(
+        (sp) => `
+      <div class="alert-row">
+        <div>
+          <strong>${sp.topic_title}</strong>
+          <div class="muted">${sp.reviewer_remarks || "Awaiting HOD / Teacher review"}</div>
+        </div>
+        <span class="badge ${sp.review_status === "APPROVED" ? "badge-open" : sp.review_status === "NEEDS_REVISION" ? "badge-closed" : "badge-neutral"}">${sp.review_status}</span>
+      </div>`
+      )
+      .join("");
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+// ----------------------------------------------------------------------------
+// Fees, Student 75% Predictive Leave Calculator & Directory Loaders
+// ----------------------------------------------------------------------------
 async function loadFeesTable() {
   const tbody = document.getElementById("feesTableBody");
   if (!tbody) return;
@@ -504,9 +890,6 @@ function downloadLookupStudentIdCard() {
   window.open(`${API_BASE}/api/frontdesk/id-card/${encodeURIComponent(uid)}`, "_blank");
 }
 
-// ----------------------------------------------------------------------------
-// Student & Parent 75% Predictive Leave Calculator
-// ----------------------------------------------------------------------------
 async function lookupStudentEligibility() {
   const uid = document.getElementById("spLookupId")?.value.trim();
   if (!uid) {
@@ -565,9 +948,6 @@ async function lookupStudentEligibility() {
   }
 }
 
-// ----------------------------------------------------------------------------
-// Courses & Students CRUD + Live Face Enrollment
-// ----------------------------------------------------------------------------
 async function loadCourses() {
   try {
     const res = await fetch(`${API_BASE}/api/courses`, { headers: authHeaders() });
@@ -577,10 +957,14 @@ async function loadCourses() {
     const tbody = document.getElementById("coursesTableBody");
     const attSelect = document.getElementById("attCourseSelect");
     const marksSelect = document.getElementById("marksCourseSelect");
+    const assignSelect = document.getElementById("assignCourseSelect");
+    const noteSelect = document.getElementById("noteCourseSelect");
 
     tbody.innerHTML = "";
     attSelect.innerHTML = "";
     marksSelect.innerHTML = "";
+    if (assignSelect) assignSelect.innerHTML = "";
+    if (noteSelect) noteSelect.innerHTML = "";
 
     courses.forEach((c) => {
       tbody.innerHTML += `
@@ -593,6 +977,8 @@ async function loadCourses() {
       const opt = `<option value="${c.course_id}">${c.course_code} - ${c.course_name} (Sem ${c.semester})</option>`;
       attSelect.innerHTML += opt;
       marksSelect.innerHTML += opt;
+      if (assignSelect) assignSelect.innerHTML += opt;
+      if (noteSelect) noteSelect.innerHTML += opt;
     });
 
     if (courses.length > 0) {
@@ -759,12 +1145,10 @@ async function scanFaceAttendance() {
     });
     const data = await res.json();
     if (!res.ok) {
-      // Face recognition failed -> unlock manual fallback entry for this un-recognized student
       unlockManualOverride(data.detail || "Face not recognized");
       throw new Error(`${data.detail || "Scan failed"} — Manual fallback is now unlocked.`);
     }
 
-    // Live recognition succeeded -> keep manual entry locked
     lockManualOverride();
     const box = document.getElementById("scanResultCard");
     box.innerHTML = `

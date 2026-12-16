@@ -21,10 +21,13 @@
         Front Desk &amp; Fees
       </button>
       <button class="nav-item" id="navStudentPortalBtn" data-section="studentPortalSection" onclick="showSection('studentPortalSection', this)">
-        Leave &amp; 75% Tracker
+        Student &amp; Parent Hub
       </button>
       <button class="nav-item active" id="navAttendanceBtn" data-section="attendanceSection" onclick="showSection('attendanceSection', this)">
         Live Face Attendance
+      </button>
+      <button class="nav-item" id="navFacultyLmsBtn" data-section="facultyLmsSection" onclick="showSection('facultyLmsSection', this)">
+        Assignments, Notes &amp; Seminars
       </button>
       <button class="nav-item" id="navStudentsBtn" data-section="studentsSection" onclick="showSection('studentsSection', this)">
         Students &amp; Face ID
@@ -173,10 +176,10 @@
       </div>
     </section>
 
-    <!-- 0B. STUDENT & PARENT 75% LEAVE IMPACT CALCULATOR -->
+    <!-- 0B. STUDENT & PARENT HUB (75% LEAVE TRACKER, ASSIGNMENTS, DAILY NOTES & SEMINAR UPLOAD) -->
     <section id="studentPortalSection" class="panel hidden">
       <div class="panel-header">
-        <h2>Student 75% Attendance &amp; Leave Impact Calculator</h2>
+        <h2>Student &amp; Parent Academic Hub (75% Tracker, Assignments, Notes &amp; Seminars)</h2>
         <span id="spBadge" class="badge badge-open">CHECKING...</span>
       </div>
 
@@ -187,7 +190,7 @@
             <input type="text" id="spLookupId" placeholder="KMM-2026-BCA-0001" />
           </div>
           <div class="form-group" style="display:flex; align-items:flex-end; gap:8px;">
-            <button type="button" class="btn btn-primary" onclick="lookupStudentEligibility()">Check Leave Balance</button>
+            <button type="button" class="btn btn-primary" onclick="refreshStudentHub()">Load My Academic Hub</button>
             <button type="button" class="btn btn-success" onclick="downloadLookupStudentIdCard()">Download Live-Photo ID (PDF)</button>
           </div>
         </div>
@@ -231,7 +234,58 @@
         </div>
 
         <div id="spDecisionBanner" class="result-box mt-20">
-          Enter your Student ID above to calculate how many leaves you can safely take and how much % drops if you miss the next class.
+          Enter your Student ID above to check your 75% leave balance, pending assignments, today's class notes, and seminar status.
+        </div>
+      </div>
+
+      <!-- Student Assignments & Deadline Submission -->
+      <div class="card mt-20">
+        <div class="panel-header">
+          <h3>Subject Assignments &amp; Deadlines (Notifies Teacher Instantly)</h3>
+          <button type="button" class="btn btn-outline btn-sm" onclick="loadStudentAssignments()">Refresh Assignments</button>
+        </div>
+        <div id="studentAssignmentsList" class="list-container">
+          <p class="muted">Enter your Student ID above and click "Load My Academic Hub" to view assignments.</p>
+        </div>
+      </div>
+
+      <!-- Daily Class Notes at Home -->
+      <div class="card mt-20">
+        <div class="panel-header">
+          <h3>Today's Class Notes &amp; Study Materials (Learn at Home)</h3>
+          <button type="button" class="btn btn-outline btn-sm" onclick="loadDailyClassNotes()">Refresh Notes</button>
+        </div>
+        <div id="studentClassNotesList" class="list-container">
+          <p class="muted">Loading daily class notes published by teachers...</p>
+        </div>
+      </div>
+
+      <!-- Seminar Paper Upload for HOD & Teacher Review -->
+      <div class="grid-2 mt-20">
+        <div class="card">
+          <h3>Upload Seminar Paper / PPT (For Teacher &amp; HOD Review)</h3>
+          <form id="studentSeminarForm">
+            <div class="form-group">
+              <label for="semTopicTitle">Seminar Topic Title</label>
+              <input type="text" id="semTopicTitle" placeholder="e.g., Edge AI & Biometric Liveness Security" required />
+            </div>
+            <div class="form-group">
+              <label for="semAbstractText">Short Abstract / Key Points</label>
+              <input type="text" id="semAbstractText" placeholder="Brief summary of your seminar paper..." />
+            </div>
+            <div class="form-group">
+              <label for="semFileInput">Attach Seminar Document (PDF / PPTX / DOCX)</label>
+              <input type="file" id="semFileInput" accept=".pdf,.ppt,.pptx,.doc,.docx" required />
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Submit Seminar Paper to Teacher &amp; HOD</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>My Seminar Submissions &amp; HOD / Teacher Approval</h3>
+          <div id="studentSeminarStatusList" class="list-container">
+            <p class="muted">No seminar papers uploaded yet.</p>
+          </div>
         </div>
       </div>
 
@@ -318,6 +372,132 @@
           <div id="absenteeAlertsList" class="list-container">
             <p class="muted">Close an active hour session to automatically mark unscanned students absent and generate parent WhatsApp links.</p>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1B. FACULTY & HOD ACADEMIC LMS (ASSIGNMENTS, NOTIFICATIONS, DAILY NOTES & SEMINAR REVIEW) -->
+    <section id="facultyLmsSection" class="panel hidden">
+      <div class="panel-header">
+        <h2>Assignments, Daily Class Notes &amp; Seminar Review (Teacher &amp; HOD)</h2>
+        <button type="button" class="btn btn-outline btn-sm" onclick="refreshFacultyLms()">Refresh All</button>
+      </div>
+
+      <!-- Live Teacher Notifications Banner -->
+      <div class="card">
+        <h3>Student Submission Notifications (Real-Time Alert Feed)</h3>
+        <div id="teacherNotificationsList" class="list-container">
+          <p class="muted">No assignment submission notifications yet.</p>
+        </div>
+      </div>
+
+      <div class="grid-2 mt-20">
+        <!-- Create Assignment with Deadline -->
+        <div class="card">
+          <h3>Assign Subject Work with Strict Deadline</h3>
+          <form id="createAssignmentForm">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="assignCourseSelect">Subject / Course</label>
+                <select id="assignCourseSelect"></select>
+              </div>
+              <div class="form-group">
+                <label for="assignDueDate">Submission Deadline Date</label>
+                <input type="date" id="assignDueDate" required />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="assignTitle">Assignment Title</label>
+                <input type="text" id="assignTitle" placeholder="e.g., Unit 2 ER Diagram & SQL Queries" required />
+              </div>
+              <div class="form-group">
+                <label for="assignMaxMarks">Max Marks (Auto-Syncs to Marks)</label>
+                <input type="number" id="assignMaxMarks" value="20" min="1" max="100" required />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="assignDesc">Instructions for Students</label>
+              <input type="text" id="assignDesc" placeholder="Submit PDF report before deadline..." />
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Publish Assignment</button>
+          </form>
+        </div>
+
+        <!-- Upload Daily Class Notes for Students at Home -->
+        <div class="card">
+          <h3>Publish Today's Class Notes (For Students at Home)</h3>
+          <form id="publishNoteForm">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="noteCourseSelect">Subject / Course</label>
+                <select id="noteCourseSelect"></select>
+              </div>
+              <div class="form-group">
+                <label for="noteClassDate">Class Date</label>
+                <input type="date" id="noteClassDate" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="noteTopicTitle">Topic Taught Today</label>
+              <input type="text" id="noteTopicTitle" placeholder="e.g., Normalization (1NF, 2NF, 3NF) & BCNF" required />
+            </div>
+            <div class="form-group">
+              <label for="noteSummaryText">Key Summary / Homework Points</label>
+              <input type="text" id="noteSummaryText" placeholder="Covered decomposition rules and solved 3 examples..." required />
+            </div>
+            <div class="form-group">
+              <label for="noteFileInput">Attach Notes PDF / Slides (Optional)</label>
+              <input type="file" id="noteFileInput" accept=".pdf,.ppt,.pptx,.doc,.docx,.txt" />
+            </div>
+            <button type="submit" class="btn btn-success btn-block">Share Class Notes with Students</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Review Student Assignment Submissions & Grade (Syncs to Marks) -->
+      <div class="card mt-20">
+        <div class="panel-header">
+          <h3>Review &amp; Grade Assignment Submissions (Auto-Updates Marks Table)</h3>
+          <select id="reviewAssignmentSelect" style="max-width:340px;" onchange="loadSubmissionsForSelectedAssignment()"></select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Roll No</th>
+                <th>Student Name</th>
+                <th>Submitted File</th>
+                <th>Timing</th>
+                <th>Marks Awarded</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="assignmentSubmissionsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Seminar Papers Review (HOD & Teacher) -->
+      <div class="card mt-20">
+        <div class="panel-header">
+          <h3>Student Seminar Papers &amp; Abstracts (HOD &amp; Teacher Approval)</h3>
+          <button type="button" class="btn btn-outline btn-sm" onclick="loadAllSeminars()">Refresh Seminars</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Dept / Sem</th>
+                <th>Seminar Topic</th>
+                <th>File</th>
+                <th>Status</th>
+                <th>HOD / Teacher Decision</th>
+              </tr>
+            </thead>
+            <tbody id="seminarsTableBody"></tbody>
+          </table>
         </div>
       </div>
     </section>

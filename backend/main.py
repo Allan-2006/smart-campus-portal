@@ -1,6 +1,7 @@
 """
 Smart Campus Portal - FastAPI Application Server
-Course: MG6SECBCA300 - Software Development Lab (Complete 6-Role Live-Photo Integrated Edition)
+Course: MG6SECBCA300 - Software Development Lab
+Complete 6-Role Live-Photo, Fees, 75% Leave Engine & Academic LMS (Assignments, Notes, Seminars)
 """
 
 from __future__ import annotations
@@ -12,11 +13,13 @@ import io
 import math
 import os
 from pathlib import Path
+import shutil
 from typing import Dict, List, Optional
 from urllib.parse import quote
+import uuid
 
 import bcrypt
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
@@ -36,6 +39,10 @@ from backend.database import check_db_health, get_db, init_db
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
+UPLOADS_DIR = BASE_DIR / "uploads"
+
+for sub in ("assignments", "notes", "seminars"):
+    (UPLOADS_DIR / sub).mkdir(parents=True, exist_ok=True)
 
 SECRET_KEY = os.getenv("JWT_SECRET_KEY", "smart-campus-portal-mgu-bca-2026-secret")
 ALGORITHM = "HS256"
@@ -46,8 +53,8 @@ cv_engine = FaceRecognitionEngine(similarity_threshold=0.78)
 
 app = FastAPI(
     title="Smart Campus Portal API",
-    description="AI-Powered Face Recognition Attendance, Fees & Campus Management System",
-    version="2.1.0",
+    description="AI-Powered Face Recognition Attendance, Fees, LMS & Campus Management System",
+    version="2.2.0",
 )
 
 app.add_middleware(
@@ -70,7 +77,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
 
 def init_extension_schema(db: Session) -> None:
-    """Create non-editable ID triggers, fee tracker, department working days, ID card assets, and alerts."""
+    """Create non-editable ID triggers, fee tracker, department working days, ID card assets, alerts, and LMS tables."""
     db.execute(
         text(
             """
@@ -138,6 +145,95 @@ def init_extension_schema(db: Session) -> None:
                 message TEXT NOT NULL,
                 whatsapp_url TEXT DEFAULT '',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+    )
+
+    # Academic LMS Tables: Assignments, Submissions, Teacher Notifications, Daily Notes, Seminars
+    db.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS assignments (
+                assignment_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                course_id INTEGER NOT NULL,
+                teacher_id INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                description TEXT DEFAULT '',
+                due_date TEXT NOT NULL,
+                max_marks REAL DEFAULT 20.0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+    )
+    db.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS assignment_submissions (
+                submission_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                assignment_id INTEGER NOT NULL,
+                student_id INTEGER NOT NULL,
+                file_url TEXT NOT NULL,
+                original_filename TEXT NOT NULL,
+                submission_status TEXT DEFAULT 'ON_TIME',
+                marks_awarded REAL,
+                teacher_remarks TEXT DEFAULT '',
+                submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(assignment_id, student_id)
+            )
+            """
+        )
+    )
+    db.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS teacher_notifications (
+                notif_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                teacher_id INTEGER NOT NULL,
+                student_name TEXT NOT NULL,
+                roll_no TEXT NOT NULL,
+                course_code TEXT NOT NULL,
+                message TEXT NOT NULL,
+                is_read INTEGER DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+    )
+    db.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS class_notes (
+                note_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                course_id INTEGER NOT NULL,
+                teacher_id INTEGER NOT NULL,
+                topic_title TEXT NOT NULL,
+                summary_text TEXT NOT NULL,
+                class_date TEXT NOT NULL,
+                file_url TEXT DEFAULT '',
+                original_filename TEXT DEFAULT '',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+    )
+    db.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS seminar_papers (
+                seminar_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                student_id INTEGER NOT NULL,
+                dept_code TEXT NOT NULL,
+                semester INTEGER NOT NULL,
+                topic_title TEXT NOT NULL,
+                abstract_text TEXT DEFAULT '',
+                file_url TEXT NOT NULL,
+                original_filename TEXT NOT NULL,
+                review_status TEXT DEFAULT 'PENDING',
+                reviewer_name TEXT DEFAULT '',
+                reviewer_remarks TEXT DEFAULT '',
+                submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
             """
         )
@@ -250,7 +346,7 @@ class FrontDeskEnrollRequest(BaseModel):
 
 class FeeUpdateRequest(BaseModel):
     student_id: int
-    action: str  # PAY_MONTH_5000 | SET_SEM_PAID | SET_SEM_UNPAID | SET_MONTH_UNPAID
+    action: str
     note: str = ""
 
 
@@ -298,6 +394,24 @@ class MarksEntryRequest(BaseModel):
 class SettingUpdateRequest(BaseModel):
     setting_key: str
     setting_value: str
+
+
+class CreateAssignmentRequest(BaseModel):
+    course_id: int
+    title: str = Field(..., min_length=2, max_length=150)
+    description: str = ""
+    due_date: str
+    max_marks: float = Field(20.0, gt=0)
+
+
+class GradeSubmissionRequest(BaseModel):
+    marks_awarded: float = Field(..., ge=0)
+    teacher_remarks: str = ""
+
+
+class ReviewSeminarRequest(BaseModel):
+    review_status: str = Field(..., pattern="^(APPROVED|NEEDS_REVISION|PENDING)$")
+    reviewer_remarks: str = ""
 
 
 # ----------------------------------------------------------------------------
@@ -385,6 +499,46 @@ def get_dept_working_days(db: Session, dept_code: str) -> int:
         {"c": dept_code.upper().strip()},
     ).scalar()
     return int(val) if val else 100
+
+
+def save_uploaded_file(upload: UploadFile, folder_name: str) -> tuple[str, str]:
+    safe_ext = Path(upload.filename or "file.pdf").suffix.lower()
+    if not safe_ext:
+        safe_ext = ".bin"
+    unique_name = f"{uuid.uuid4().hex[:12]}{safe_ext}"
+    dest = UPLOADS_DIR / folder_name / unique_name
+    with dest.open("wb") as buffer:
+        shutil.copyfileobj(upload.file, buffer)
+    return f"/uploads/{folder_name}/{unique_name}", (upload.filename or unique_name)
+
+
+def resolve_student_by_identifier(db: Session, ident: str) -> Optional[dict]:
+    clean = ident.strip()
+    if clean.isdigit():
+        row = db.execute(
+            text(
+                """
+                SELECT s.*, d.dept_code
+                FROM students s
+                JOIN departments d ON s.dept_id = d.dept_id
+                WHERE s.student_id = :sid AND s.is_active = 1
+                """
+            ),
+            {"sid": int(clean)},
+        ).mappings().first()
+    else:
+        row = db.execute(
+            text(
+                """
+                SELECT s.*, d.dept_code
+                FROM students s
+                JOIN departments d ON s.dept_id = d.dept_id
+                WHERE UPPER(s.roll_no) = :uid AND s.is_active = 1
+                """
+            ),
+            {"uid": clean.upper()},
+        ).mappings().first()
+    return dict(row) if row else None
 
 
 def calculate_75_rule(
@@ -601,6 +755,425 @@ def get_me(current_user: dict = Depends(get_current_user)):
 
 
 # ----------------------------------------------------------------------------
+# Academic LMS: Assignments, Deadlines, Notifications, Daily Notes & Seminars
+# ----------------------------------------------------------------------------
+@app.post("/api/lms/assignments", status_code=201)
+def create_assignment(
+    req: CreateAssignmentRequest,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    if current_user["role"] not in ("TEACHER", "HOD", "PRINCIPAL"):
+        raise HTTPException(status_code=403, detail="Only faculty can create assignments.")
+
+    course = db.execute(
+        text("SELECT * FROM courses WHERE course_id = :cid"),
+        {"cid": req.course_id},
+    ).mappings().first()
+    if not course:
+        raise HTTPException(status_code=404, detail="Course not found.")
+
+    db.execute(
+        text(
+            """
+            INSERT INTO assignments (course_id, teacher_id, title, description, due_date, max_marks)
+            VALUES (:cid, :tid, :title, :desc, :due, :maxm)
+            """
+        ),
+        {
+            "cid": req.course_id,
+            "tid": current_user["user_id"],
+            "title": req.title.strip(),
+            "desc": req.description.strip(),
+            "due": req.due_date.strip(),
+            "maxm": req.max_marks,
+        },
+    )
+    db.commit()
+    return {"message": f"Assignment '{req.title}' assigned with deadline {req.due_date}."}
+
+
+@app.get("/api/lms/assignments")
+def list_assignments(
+    student_roll: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    student = resolve_student_by_identifier(db, student_roll) if student_roll else None
+    rows = db.execute(
+        text(
+            """
+            SELECT a.*, c.course_code, c.course_name, c.semester, u.full_name AS teacher_name
+            FROM assignments a
+            JOIN courses c ON a.course_id = c.course_id
+            LEFT JOIN users u ON a.teacher_id = u.user_id
+            ORDER BY a.due_date ASC, a.assignment_id DESC
+            """
+        )
+    ).mappings().all()
+
+    today_str = date.today().isoformat()
+    result = []
+    for r in rows:
+        item = dict(r)
+        item["is_overdue"] = today_str > str(r["due_date"])
+        if student:
+            sub = db.execute(
+                text(
+                    """
+                    SELECT * FROM assignment_submissions
+                    WHERE assignment_id = :aid AND student_id = :sid
+                    """
+                ),
+                {"aid": r["assignment_id"], "sid": student["student_id"]},
+            ).mappings().first()
+            item["my_submission"] = dict(sub) if sub else None
+        else:
+            sub_count = db.execute(
+                text("SELECT COUNT(*) FROM assignment_submissions WHERE assignment_id = :aid"),
+                {"aid": r["assignment_id"]},
+            ).scalar() or 0
+            item["submission_count"] = int(sub_count)
+        result.append(item)
+    return result
+
+
+@app.post("/api/lms/assignments/{assignment_id}/submit")
+def submit_student_assignment(
+    assignment_id: int,
+    student_roll: str = Form(...),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    assignment = db.execute(
+        text(
+            """
+            SELECT a.*, c.course_code, c.course_name
+            FROM assignments a
+            JOIN courses c ON a.course_id = c.course_id
+            WHERE a.assignment_id = :aid
+            """
+        ),
+        {"aid": assignment_id},
+    ).mappings().first()
+    if not assignment:
+        raise HTTPException(status_code=404, detail="Assignment not found.")
+
+    student = resolve_student_by_identifier(db, student_roll)
+    if not student:
+        raise HTTPException(status_code=404, detail="Valid Student ID is required to submit.")
+
+    file_url, orig_name = save_uploaded_file(file, "assignments")
+    today_str = date.today().isoformat()
+    sub_status = "LATE" if today_str > str(assignment["due_date"]) else "ON_TIME"
+
+    db.execute(
+        text(
+            """
+            INSERT INTO assignment_submissions
+                (assignment_id, student_id, file_url, original_filename, submission_status, submitted_at)
+            VALUES
+                (:aid, :sid, :url, :fname, :st, CURRENT_TIMESTAMP)
+            ON CONFLICT(assignment_id, student_id) DO UPDATE SET
+                file_url = excluded.file_url,
+                original_filename = excluded.original_filename,
+                submission_status = excluded.submission_status,
+                submitted_at = CURRENT_TIMESTAMP
+            """
+        ),
+        {
+            "aid": assignment_id,
+            "sid": student["student_id"],
+            "url": file_url,
+            "fname": orig_name,
+            "st": sub_status,
+        },
+    )
+
+    # Notify the teacher who gave this assignment
+    notif_msg = (
+        f"Student {student['full_name']} ({student['roll_no']}) submitted assignment "
+        f"'{assignment['title']}' for {assignment['course_code']} ({sub_status})."
+    )
+    db.execute(
+        text(
+            """
+            INSERT INTO teacher_notifications (teacher_id, student_name, roll_no, course_code, message)
+            VALUES (:tid, :sname, :roll, :ccode, :msg)
+            """
+        ),
+        {
+            "tid": assignment["teacher_id"],
+            "sname": student["full_name"],
+            "roll": student["roll_no"],
+            "ccode": assignment["course_code"],
+            "msg": notif_msg,
+        },
+    )
+    db.commit()
+
+    return {
+        "message": f"Assignment submitted ({sub_status})! Teacher notified.",
+        "submission_status": sub_status,
+        "file_url": file_url,
+    }
+
+
+@app.get("/api/lms/assignments/{assignment_id}/submissions")
+def list_assignment_submissions(
+    assignment_id: int,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    rows = db.execute(
+        text(
+            """
+            SELECT sub.*, st.roll_no, st.full_name, a.max_marks
+            FROM assignment_submissions sub
+            JOIN students st ON sub.student_id = st.student_id
+            JOIN assignments a ON sub.assignment_id = a.assignment_id
+            WHERE sub.assignment_id = :aid
+            ORDER BY sub.submitted_at DESC
+            """
+        ),
+        {"aid": assignment_id},
+    ).mappings().all()
+    return [dict(r) for r in rows]
+
+
+@app.post("/api/lms/submissions/{submission_id}/grade")
+def grade_assignment_submission(
+    submission_id: int,
+    req: GradeSubmissionRequest,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    sub = db.execute(
+        text(
+            """
+            SELECT sub.*, a.course_id, a.max_marks
+            FROM assignment_submissions sub
+            JOIN assignments a ON sub.assignment_id = a.assignment_id
+            WHERE sub.submission_id = :subid
+            """
+        ),
+        {"subid": submission_id},
+    ).mappings().first()
+    if not sub:
+        raise HTTPException(status_code=404, detail="Submission not found.")
+
+    if req.marks_awarded > float(sub["max_marks"]):
+        raise HTTPException(status_code=400, detail="Marks awarded cannot exceed assignment max marks.")
+
+    db.execute(
+        text(
+            """
+            UPDATE assignment_submissions
+            SET marks_awarded = :m, teacher_remarks = :rem
+            WHERE submission_id = :subid
+            """
+        ),
+        {"m": req.marks_awarded, "rem": req.teacher_remarks.strip(), "subid": submission_id},
+    )
+
+    # Sync directly into the main Marks table as ASSIGNMENT exam_type
+    db.execute(
+        text(
+            """
+            INSERT INTO marks (student_id, course_id, exam_type, marks_obtained, max_marks, recorded_by)
+            VALUES (:sid, :cid, 'ASSIGNMENT', :obt, :maxm, :uid)
+            ON CONFLICT(student_id, course_id, exam_type) DO UPDATE SET
+                marks_obtained = excluded.marks_obtained,
+                max_marks = excluded.max_marks,
+                recorded_by = excluded.recorded_by,
+                updated_at = CURRENT_TIMESTAMP
+            """
+        ),
+        {
+            "sid": sub["student_id"],
+            "cid": sub["course_id"],
+            "obt": req.marks_awarded,
+            "maxm": sub["max_marks"],
+            "uid": current_user["user_id"],
+        },
+    )
+    db.commit()
+    return {"message": "Assignment graded and synced to Marks & Statistics."}
+
+
+@app.get("/api/lms/teacher-notifications")
+def get_teacher_notifications(
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    if current_user["role"] in ("PRINCIPAL", "HOD"):
+        rows = db.execute(
+            text("SELECT * FROM teacher_notifications ORDER BY notif_id DESC LIMIT 30")
+        ).mappings().all()
+    else:
+        rows = db.execute(
+            text(
+                """
+                SELECT * FROM teacher_notifications
+                WHERE teacher_id = :tid
+                ORDER BY notif_id DESC LIMIT 30
+                """
+            ),
+            {"tid": current_user["user_id"]},
+        ).mappings().all()
+    return [dict(r) for r in rows]
+
+
+@app.post("/api/lms/notes", status_code=201)
+def upload_daily_class_note(
+    course_id: int = Form(...),
+    topic_title: str = Form(...),
+    summary_text: str = Form(...),
+    class_date: str = Form(""),
+    file: Optional[UploadFile] = File(None),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    if current_user["role"] not in ("TEACHER", "HOD", "PRINCIPAL"):
+        raise HTTPException(status_code=403, detail="Only faculty can upload class notes.")
+
+    file_url, orig_name = "", ""
+    if file and file.filename:
+        file_url, orig_name = save_uploaded_file(file, "notes")
+
+    dt = class_date.strip() or date.today().isoformat()
+    db.execute(
+        text(
+            """
+            INSERT INTO class_notes
+                (course_id, teacher_id, topic_title, summary_text, class_date, file_url, original_filename)
+            VALUES
+                (:cid, :tid, :topic, :summary, :dt, :url, :fname)
+            """
+        ),
+        {
+            "cid": course_id,
+            "tid": current_user["user_id"],
+            "topic": topic_title.strip(),
+            "summary": summary_text.strip(),
+            "dt": dt,
+            "url": file_url,
+            "fname": orig_name,
+        },
+    )
+    db.commit()
+    return {"message": f"Daily class notes for '{topic_title}' published to students & parents."}
+
+
+@app.get("/api/lms/notes")
+def list_daily_class_notes(
+    course_id: Optional[int] = Query(None),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    query = """
+        SELECT n.*, c.course_code, c.course_name, c.semester, u.full_name AS teacher_name
+        FROM class_notes n
+        JOIN courses c ON n.course_id = c.course_id
+        LEFT JOIN users u ON n.teacher_id = u.user_id
+    """
+    params = {}
+    if course_id:
+        query += " WHERE n.course_id = :cid"
+        params["cid"] = course_id
+    query += " ORDER BY n.class_date DESC, n.note_id DESC"
+    rows = db.execute(text(query), params).mappings().all()
+    return [dict(r) for r in rows]
+
+
+@app.post("/api/lms/seminars", status_code=201)
+def upload_seminar_paper(
+    student_roll: str = Form(...),
+    topic_title: str = Form(...),
+    abstract_text: str = Form(""),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    student = resolve_student_by_identifier(db, student_roll)
+    if not student:
+        raise HTTPException(status_code=404, detail="Valid Student ID is required.")
+
+    file_url, orig_name = save_uploaded_file(file, "seminars")
+    db.execute(
+        text(
+            """
+            INSERT INTO seminar_papers
+                (student_id, dept_code, semester, topic_title, abstract_text, file_url, original_filename, review_status)
+            VALUES
+                (:sid, :dept, :sem, :topic, :abs, :url, :fname, 'PENDING')
+            """
+        ),
+        {
+            "sid": student["student_id"],
+            "dept": student["dept_code"],
+            "sem": student["semester"],
+            "topic": topic_title.strip(),
+            "abs": abstract_text.strip(),
+            "url": file_url,
+            "fname": orig_name,
+        },
+    )
+    db.commit()
+    return {"message": f"Seminar paper '{topic_title}' uploaded for Teacher & HOD review."}
+
+
+@app.get("/api/lms/seminars")
+def list_seminar_papers(
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    rows = db.execute(
+        text(
+            """
+            SELECT sp.*, st.roll_no, st.full_name
+            FROM seminar_papers sp
+            JOIN students st ON sp.student_id = st.student_id
+            ORDER BY sp.seminar_id DESC
+            """
+        )
+    ).mappings().all()
+    return [dict(r) for r in rows]
+
+
+@app.post("/api/lms/seminars/{seminar_id}/review")
+def review_seminar_paper(
+    seminar_id: int,
+    req: ReviewSeminarRequest,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    if current_user["role"] not in ("TEACHER", "HOD", "PRINCIPAL"):
+        raise HTTPException(status_code=403, detail="Only HOD, Principal, or Teacher can review seminars.")
+
+    db.execute(
+        text(
+            """
+            UPDATE seminar_papers
+            SET review_status = :st,
+                reviewer_name = :rname,
+                reviewer_remarks = :rem
+            WHERE seminar_id = :semid
+            """
+        ),
+        {
+            "st": req.review_status,
+            "rname": f"{current_user['full_name']} ({current_user['role']})",
+            "rem": req.reviewer_remarks.strip(),
+            "semid": seminar_id,
+        },
+    )
+    db.commit()
+    return {"message": f"Seminar paper marked as {req.review_status}."}
+
+
+# ----------------------------------------------------------------------------
 # Front Desk Live-Photo Enrollment, Fee Tracker & Live-Photo ID Card PDF
 # ----------------------------------------------------------------------------
 @app.post("/api/frontdesk/enroll", status_code=201)
@@ -650,7 +1223,6 @@ def frontdesk_enroll_student(
         {"r": unique_id},
     ).scalar()
 
-    # Save Mandatory Live Student Photo Asset
     db.execute(
         text(
             """
@@ -664,7 +1236,6 @@ def frontdesk_enroll_student(
         {"k": f"STUDENT_PHOTO_{student_db_id}", "img": req.photo_base64},
     )
 
-    # Also extract 512-D facial descriptor from the live admission photo so attendance works immediately
     descriptor, err = cv_engine.enroll_face(req.photo_base64, angle_type="FRONT")
     if not err and descriptor is not None:
         blob, vec_hash = cv_engine.vector_to_bytes(descriptor)
@@ -682,7 +1253,6 @@ def frontdesk_enroll_student(
             {"sid": student_db_id, "vec": blob, "vhash": vec_hash},
         )
 
-    # Initialize Fee Record (Semester Paid/Unpaid or Monthly ₹5,000)
     is_paid = req.initial_fee_status.upper() == "PAID"
     sem_status = "PAID" if (req.fee_plan == "SEMESTER_FULL" and is_paid) else "UNPAID"
     months_paid = 1 if (req.fee_plan == "MONTHLY_5000" and is_paid) else 0
@@ -711,7 +1281,6 @@ def frontdesk_enroll_student(
         },
     )
 
-    # Auto-provision Student & Parent logins
     student_login = unique_id.lower()
     parent_login = f"p-{unique_id.lower()}"
     hashed_pw = hash_password(req.password)
@@ -879,61 +1448,9 @@ def list_all_fees(
     return [dict(r) for r in rows]
 
 
-@app.post("/api/id-card/assets")
-def upload_id_card_asset(
-    req: IdCardAssetUploadRequest,
-    db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user),
-):
-    db.execute(
-        text(
-            """
-            INSERT INTO id_card_assets (asset_key, image_base64, updated_by)
-            VALUES (:k, :img, :by)
-            ON CONFLICT(asset_key) DO UPDATE SET
-                image_base64 = excluded.image_base64,
-                updated_by = excluded.updated_by,
-                updated_at = CURRENT_TIMESTAMP
-            """
-        ),
-        {
-            "k": req.asset_key.upper().strip(),
-            "img": req.image_base64,
-            "by": current_user["full_name"],
-        },
-    )
-    db.commit()
-    return {"message": f"Uploaded {req.asset_key} design asset successfully."}
-
-
 @app.get("/api/frontdesk/id-card/{student_identifier}")
 def download_student_id_card_pdf(student_identifier: str, db: Session = Depends(get_db)):
-    ident = student_identifier.strip()
-    if ident.isdigit():
-        student = db.execute(
-            text(
-                """
-                SELECT s.*, d.dept_code
-                FROM students s
-                JOIN departments d ON s.dept_id = d.dept_id
-                WHERE s.student_id = :sid
-                """
-            ),
-            {"sid": int(ident)},
-        ).mappings().first()
-    else:
-        student = db.execute(
-            text(
-                """
-                SELECT s.*, d.dept_code
-                FROM students s
-                JOIN departments d ON s.dept_id = d.dept_id
-                WHERE UPPER(s.roll_no) = :uid
-                """
-            ),
-            {"uid": ident.upper()},
-        ).mappings().first()
-
+    student = resolve_student_by_identifier(db, student_identifier)
     if not student:
         raise HTTPException(status_code=404, detail="Student not found.")
 
@@ -952,7 +1469,6 @@ def download_student_id_card_pdf(student_identifier: str, db: Session = Depends(
             detail="Live camera photo not captured yet. Capture live face photo first to generate ID card.",
         )
 
-    # Standard CR80 Horizontal ID Card (85.6mm x 54mm)
     card_w, card_h = 85.6 * mm, 54 * mm
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=(card_w, card_h))
@@ -971,11 +1487,9 @@ def download_student_id_card_pdf(student_identifier: str, db: Session = Depends(
     c.setFont("Helvetica", 6)
     c.drawString(text_left, card_h - 10.2 * mm, "OFFICIAL STUDENT IDENTITY CARD")
 
-    # Mandatory Live Student Photo on Left
     photo_x, photo_y, photo_w, photo_h = 4 * mm, 13 * mm, 18 * mm, 22 * mm
     c.drawImage(photo_img, photo_x, photo_y, width=photo_w, height=photo_h, mask="auto")
 
-    # Center Details
     details_x = 24.5 * mm
     c.setFillColorRGB(0.05, 0.05, 0.05)
     c.setFont("Helvetica-Bold", 8.5)
@@ -997,7 +1511,6 @@ def download_student_id_card_pdf(student_identifier: str, db: Session = Depends(
     c.setFillColorRGB(0.35, 0.35, 0.35)
     c.drawString(24.5 * mm, 5.2 * mm, "Principal / HOD Auth.")
 
-    # QR Code on Right
     qr = qrcode.make(f"SMARTCAMPUS|{student['roll_no']}|{student['dept_code']}")
     qr_buf = io.BytesIO()
     qr.save(qr_buf, format="PNG")
@@ -1944,8 +2457,10 @@ def export_attendance_csv(
 
 
 # ----------------------------------------------------------------------------
-# Serve Frontend Static Pages
+# Serve Uploaded Academic Files & Frontend Static Pages
 # ----------------------------------------------------------------------------
+app.mount("/uploads", StaticFiles(directory=str(UPLOADS_DIR)), name="uploads")
+
 if FRONTEND_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
 
